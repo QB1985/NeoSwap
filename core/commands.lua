@@ -22,7 +22,7 @@ commands.STEPS = {
     { key = 'item',     label = 'Use an item',         arg = 'text', target = true, hint = 'Sends /item "<item>" <target>.' },
     { key = 'say',      label = 'Send a command',      arg = 'line', hint = 'Any command, as you\'d type it (/echo, /equip, /lockstyleset...).' },
     { key = 'wait',     label = 'Wait',                arg = 'secs', def = 2, hint = 'Wait this many seconds.' },
-    { key = 'pet_out',  label = 'Wait for my pet',     arg = 'secs', def = 20, hint = 'Wait until a pet is out (at most this long; then the command stops).' },
+    { key = 'pet_out',  label = 'Wait for my pet',     arg = 'secs', def = 20, hint = 'Wait until a pet is out and ready (at most this long; then the command stops). After a summon in this command it waits for the new pet, plus a moment so it takes orders.' },
     { key = 'pet_gone', label = 'Wait for no pet',     arg = 'secs', def = 5,  hint = 'Wait until your pet is gone (at most this long).' },
     { key = 'wear',     label = 'Wear a set',          arg = 'set',  hint = 'Put on one of this job\'s sets and hold it until the command ends.' },
     { key = 'mode',     label = 'Switch a mode',       arg = 'mode', hint = 'Turn a mode on, off, or the other way (sets with "Mode is on" follow it).' },
@@ -178,6 +178,12 @@ local function step(s)
         local verb = ({ cast = '/ma', ja = '/ja', ws = '/ws', item = '/item' })[t];
         local what = commands.fill(s.v);
         if what == '' then return true; end
+        local si = (t == 'cast') and game.spell_info and game.spell_info(what);
+        if si and tostring(si.skill or ''):find('Summon', 1, true) then
+            -- (a summon: remember the pet out as it goes off, so "Wait for my pet" waits for the new one)
+            local p = game.pet();
+            run.pet_mark = p and p.name or false;
+        end
         queue(string.format('%s "%s" %s', verb, what, s.target or '<me>'));
         return true;
     elseif t == 'say' then
@@ -188,15 +194,39 @@ local function step(s)
         if run.until_t == nil then run.until_t = now + (tonumber(s.n) or 1); end
         if now >= run.until_t then run.until_t = nil; return true; end
         return false;
-    elseif t == 'pet_out' or t == 'pet_gone' then
-        if run.until_t == nil then run.until_t = now + (tonumber(s.n) or 10); end
+    elseif t == 'pet_out' then
+        -- A pet that's out already (and nothing was summoned in this command): go on now. After a spell (a summon):
+        -- wait for a pet that's new - a different one, or one that came back after being gone - then a moment
+        -- more, so it's ready to take orders (a Blood Pact straight after it appears isn't taken).
         local p = game.pet();
-        if (t == 'pet_out' and p ~= nil) or (t == 'pet_gone' and p == nil) then run.until_t = nil; return true; end
-        if now >= run.until_t then
-            run.until_t = nil;
-            if t == 'pet_out' then finish('"' .. run.cmd.name .. '": no pet came out; stopped.', true); return false; end
+        if run.until_t == nil then
+            run.until_t = now + (tonumber(s.n) or 20);
+            run.pw = { gone = (p == nil), ok_at = nil };
+        end
+        local pw = run.pw;
+        if p == nil then pw.gone = true; pw.ok_at = nil; end
+        if p ~= nil and pw.ok_at == nil then
+            if run.pet_mark == nil and not pw.gone then
+                run.until_t, run.pw = nil, nil;
+                return true;
+            end
+            if pw.gone or run.pet_mark == false or p.name ~= run.pet_mark then pw.ok_at = now + 2.0; end
+        end
+        if p ~= nil and pw.ok_at ~= nil and now >= pw.ok_at then
+            run.until_t, run.pw, run.pet_mark = nil, nil, nil;
             return true;
         end
+        if now >= run.until_t then
+            run.until_t, run.pw = nil, nil;
+            finish('"' .. run.cmd.name .. '": no pet came out; stopped.', true);
+            return false;
+        end
+        return false;
+    elseif t == 'pet_gone' then
+        if run.until_t == nil then run.until_t = now + (tonumber(s.n) or 10); end
+        local p = game.pet();
+        if p == nil then run.until_t = nil; return true; end
+        if now >= run.until_t then run.until_t = nil; return true; end
         return false;
     elseif t == 'wear' then
         local set = eng and store.find_by_name(run.abbr, s.v);
