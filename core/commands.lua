@@ -169,6 +169,10 @@ end
 
 local function queue(line) AshitaCore:GetChatManager():QueueCommand(1, line); end
 
+-- After a summon, how long a new pet is given before the next step: the summon's own recovery (the game takes no
+-- order for a few seconds after a spell goes off) plus the pet appearing
+commands.PET_SETTLE = 4.0;
+
 -- One step; returns true when it's done (go on), false to come back next frame
 local function step(s)
     local eng = commands.engine;
@@ -197,7 +201,7 @@ local function step(s)
     elseif t == 'pet_out' then
         -- A pet that's out already (and nothing was summoned in this command): go on now. After a spell (a summon):
         -- wait for a pet that's new - a different one, or one that came back after being gone - then a moment
-        -- more, so it's ready to take orders (a Blood Pact straight after it appears isn't taken).
+        -- more (commands.PET_SETTLE), so it's ready to take orders (a Blood Pact straight after it appears isn't taken).
         local p = game.pet();
         if run.until_t == nil then
             run.until_t = now + (tonumber(s.n) or 20);
@@ -210,7 +214,7 @@ local function step(s)
                 run.until_t, run.pw = nil, nil;
                 return true;
             end
-            if pw.gone or run.pet_mark == false or p.name ~= run.pet_mark then pw.ok_at = now + 2.0; end
+            if pw.gone or run.pet_mark == false or p.name ~= run.pet_mark then pw.ok_at = now + commands.PET_SETTLE; end
         end
         if p ~= nil and pw.ok_at ~= nil and now >= pw.ok_at then
             run.until_t, run.pw, run.pet_mark = nil, nil, nil;
