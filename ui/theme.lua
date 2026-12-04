@@ -873,6 +873,28 @@ function theme.wrapped(dl, x, y, s, w, col)
     return #lines * lh, lines;
 end
 
+-- A suggestion list under a text box: theme.suggest(id, active, names, w) draws up to `max` names and returns the one
+-- clicked. It stays up while the box is being typed in, and through the click on it (pressing the mouse on the list
+-- takes the box out of focus, so a list drawn only while the box is active would vanish before the click lands).
+local sugg = {};
+function theme.suggest(id, active, names, w, max)
+    local st = sugg[id] or {};
+    sugg[id] = st;
+    if active then st.open = true;
+    elseif not (st.hover and imgui.IsMouseDown(0)) and not st.pressed then st.open = false; end
+    if not st.open or #names == 0 then st.hover, st.pressed = false, false; return nil; end
+    local picked, hover = nil, false;
+    for i, n in ipairs(names) do
+        if i > (max or 6) then break; end
+        if imgui.Selectable('  ' .. n .. '##' .. id .. '_sg' .. i, false, 0, { w, 0 }) then picked = n; end
+        if imgui.IsItemHovered() then hover = true; end
+    end
+    st.hover = hover;
+    st.pressed = hover and imgui.IsMouseDown(0);
+    if picked then st.open, st.hover, st.pressed = false, false, false; end
+    return picked;
+end
+
 -- Coloured text that wraps at `w` pixels from where it starts (w: the rest of the line if nil)
 function theme.text_wrap(col, s, w)
     s = safe(tostring(s or ''));

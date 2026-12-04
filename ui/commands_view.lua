@@ -227,16 +227,12 @@ local function step_row(abbr, cmd, i, s, W, is_cur)
             if tp then s.target = tp; changed = true; end
         end
         local txt = (b[1] or ''):gsub('^%s+', '');
-        if act and #txt >= 2 then
-            local n = 0;
-            for _, f in ipairs(suggestions(s.t, txt)) do
-                if f.name:lower() ~= txt:lower() then
-                    n = n + 1;
-                    if n > 6 then break; end
-                    if imgui.Selectable('  ' .. f.name .. '##' .. id .. '_sg' .. n, false, 0, { tw_, 0 }) then s.v = f.name; b[1] = f.name; changed = true; end
-                end
-            end
+        local names = {};
+        if #txt >= 2 then
+            for _, f in ipairs(suggestions(s.t, txt)) do if f.name:lower() ~= txt:lower() then names[#names + 1] = f.name; end end
         end
+        local pick = theme.suggest(id .. '_v', act, names, tw_);
+        if pick then s.v = pick; b[1] = pick; changed = true; end
         if s.v and s.v:find('{', 1, true) then
             theme.text_wrap({ C.muted[1], C.muted[2], C.muted[3], 0.8 }, 'Now: ' .. commands.fill(s.v));
         end

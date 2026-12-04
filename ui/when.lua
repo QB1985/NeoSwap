@@ -211,22 +211,18 @@ local function cond_value(id, c, d, W)
         local v = (b[1] or ''):gsub('^%s+', ''):gsub('%s+$', '');
         if v ~= (c.v or '') then c.v = v; changed = true; end
         -- suggestions for buffs and modes
-        if active and #v >= 1 then
+        if #v >= 1 then
             local list = {};
             if a == 'buff' then list = match(game.buff_names(), v:lower(), 30);
             elseif a == 'mode' then
                 for m in pairs(store.data and store.data.modes or {}) do if m:find(v:lower(), 1, true) then list[#list + 1] = { name = m }; end end
             end
-            local n = 0;
-            for _, f in ipairs(list) do
-                if f.name:lower() ~= v:lower() then
-                    n = n + 1;
-                    if n > 6 then break; end
-                    if imgui.Selectable('  ' .. f.name .. '##' .. id .. '_sg' .. n, false, 0, { math.min(W, 220), 0 }) then
-                        c.v = f.name; b[1] = f.name; changed = true;
-                    end
-                end
-            end
+            local names = {};
+            for _, f in ipairs(list) do if f.name:lower() ~= v:lower() then names[#names + 1] = f.name; end end
+            local pick = theme.suggest(id .. '_t', active, names, math.min(W, 220));
+            if pick then c.v = pick; b[1] = pick; changed = true; end
+        else
+            theme.suggest(id .. '_t', false, {}, 0);
         end
     end
     return changed;
