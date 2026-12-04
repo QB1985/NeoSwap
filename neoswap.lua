@@ -1,6 +1,6 @@
 addon.name    = 'NeoSwap';
 addon.author  = 'KS1985';
-addon.version = '0.10.4';
+addon.version = '0.10.5';
 addon.desc    = 'Gear swapping without writing a profile: build your sets in an equipment menu, say when each is worn (idle, engaged, resting, weapon skills, abilities, spells, ranged, items, pet moves, with conditions), see their bonuses and clashes. Lockstyle and macro book per job. Restyled after YunaUI.';
 addon.link    = 'https://github.com/QB1985/NeoSwap';
 
@@ -121,6 +121,7 @@ ashita.events.register('command', 'neoswap_command_cb', function(e)
         local en = store.entry_by_name(name);
         if en == nil then err('No custom entry called "' .. name .. '".'); return; end
         if onoff == 'on' or onoff == 'off' then en.active = onoff == 'on'; else en.active = not en.active; end
+        pcall(engine.entry_switched, en);
         store.touch();
         say(en.name .. ': ' .. (en.active and 'on - its sets go on over your job\'s.' or 'off.'));
     elseif sub == 'stop' then

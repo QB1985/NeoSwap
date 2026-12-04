@@ -56,6 +56,11 @@ function ui.select_set(id) st.set = id; st.slot = nil; st.style = false; st.scro
 local function cur_abbr() return jobs.ABBR[jobs.main()]; end
 -- A custom entry (HELM...) works with any job
 local function usable_now(abbr) return abbr == cur_abbr() or store.is_entry(abbr); end
+-- (a job's macros can be set now when you're on it; an entry's when it's turned on)
+local function macro_now_ok(abbr)
+    if store.is_entry(abbr) then local e = store.entry(abbr); return e ~= nil and e.active == true; end
+    return abbr == cur_abbr();
+end
 -- The level sets are seen at: the job's level, or (a custom entry) your main job's
 local function view_level(abbr)
     if store.is_entry(abbr) then return jobs.main_level(); end
@@ -268,8 +273,13 @@ end
 
 -- The controller's stops in a job's header, top to bottom: { key, mode = name }
 local function head_items(abbr)
-    if abbr == nil or abbr == 'global' or store.is_entry(abbr) then return {}; end
+    if abbr == nil or abbr == 'global' then return {}; end
     local j = store.job(abbr, true);
+    if store.is_entry(abbr) then
+        local t = { { key = 'entry_on' }, { key = 'macro' } };
+        if j.macro and j.macro.on then t[#t + 1] = { key = 'book' }; t[#t + 1] = { key = 'page' }; end
+        return t;
+    end
     local t = { { key = 'macro' } };
     if j.macro and j.macro.on then t[#t + 1] = { key = 'book' }; t[#t + 1] = { key = 'page' }; end
     t[#t + 1] = { key = 'lockstyle' };
@@ -310,6 +320,49 @@ local function mode_pills(dl, list, W, idp)
     imgui.SetCursorScreenPos({ x0, cy + theme.pill_h() + 4 });
 end
 
+-- The Macros rows of a job's (or a custom entry's) options: the switch, then book, page and Set now
+local function macro_rows(dl, abbr, j, lx, LW, W, row_label, next_row)
+    local entry = store.is_entry(abbr);
+    local en = entry and store.entry(abbr);
+    local who = entry and ((en and en.name) or 'this entry') or abbr;
+    local when_txt = entry and ('when you turn ' .. who .. ' on (and back to your job\'s when you turn it off)') or ('when you change to ' .. abbr);
+    local fh, lh = imgui.GetFrameHeight(), imgui.GetTextLineHeight();
+    j.macro = j.macro or { on = false, book = 1, page = 1 };
+    local y = row_label('Macros', 'Change to this macro book and page ' .. when_txt .. '.');
+    imgui.SetCursorScreenPos({ lx + LW, y + (fh - 26) / 2 });
+    if theme.switch('##ns_mac_on', j.macro.on == true) then j.macro.on = not j.macro.on; store.touch(); end
+    do local a1, b1, a2, b2 = item_rect(); head_ring(dl, 'macro', a1, b1, a2, b2, (b2 - b1) / 2); end
+    if imgui.IsItemHovered() then tip(j.macro.on and ('On: book and page are set ' .. when_txt) or 'Off: your macros are left as they are'); end
+    next_row(y, math.max(fh, 26));
+    if not j.macro.on then return; end
+    local _, y2 = imgui.GetCursorScreenPos();
+    local dw, dh = theme.digits_size(40);
+    local ty = y2 + (dh - lh) / 2;
+    local x = lx + LW;
+    dl:AddText({ x, ty }, u32(C.muted), 'Book');
+    x = x + tw('Book') + 8;
+    imgui.SetCursorScreenPos({ x, y2 });
+    local b, bc = theme.digits('ns_mac_b' .. abbr, tonumber(j.macro.book) or 1, 1, 40);
+    if bc then j.macro.book = b; store.touch(); end
+    head_ring(dl, 'book', x, y2, x + dw, y2 + dh, 6);
+    x = x + dw + 14;
+    dl:AddText({ x, ty }, u32(C.muted), 'Page');
+    x = x + tw('Page') + 8;
+    imgui.SetCursorScreenPos({ x, y2 });
+    local p, pc = theme.digits('ns_mac_p' .. abbr, tonumber(j.macro.page) or 1, 1, 10);
+    if pc then j.macro.page = p; store.touch(); end
+    head_ring(dl, 'page', x, y2, x + select(1, theme.digits_size(10)), y2 + dh, 6);
+    x = x + select(1, theme.digits_size(10)) + 14;
+    local now_ok = entry and (en and en.active) or (abbr == cur_abbr());
+    if now_ok and x + theme.pill_w('Set now') <= lx + W then
+        imgui.SetCursorScreenPos({ x, y2 + (dh - theme.pill_h()) / 2 });
+        local c, h = theme.button('##ns_mac_go', 'Set now', {});
+        if h then tip('Change to this book and page now'); end
+        if c then engine.apply_macros(); say('Macro book ' .. j.macro.book .. ', page ' .. j.macro.page .. '.'); end
+    end
+    next_row(y2, dh);
+end
+
 local function job_header(dl, abbr, W)
     local job = jobs.id(abbr);
     local x0, y0 = imgui.GetCursorScreenPos();
@@ -346,39 +399,8 @@ local function job_header(dl, abbr, W)
     local function next_row(y, h) imgui.SetCursorScreenPos({ lx, y + h + 4 }); imgui.Dummy({ W, 0 }); end
 
     -- macros: the switch, then (on) book, page and Set now on a row of their own
-    local y = row_label('Macros', 'Change to this macro book and page when you change to ' .. abbr .. '.');
-    imgui.SetCursorScreenPos({ lx + LW, y + (fh - 26) / 2 });
-    if theme.switch('##ns_mac_on', j.macro.on == true) then j.macro.on = not j.macro.on; store.touch(); end
-    do local a1, b1, a2, b2 = item_rect(); head_ring(dl, 'macro', a1, b1, a2, b2, (b2 - b1) / 2); end
-    if imgui.IsItemHovered() then tip(j.macro.on and ('On: book and page are set when you change to ' .. abbr) or 'Off: your macros are left as they are'); end
-    next_row(y, math.max(fh, 26));
-    if j.macro.on then
-        local _, y2 = imgui.GetCursorScreenPos();
-        local dw, dh = theme.digits_size(40);
-        local ty = y2 + (dh - lh) / 2;
-        local x = lx + LW;
-        dl:AddText({ x, ty }, u32(C.muted), 'Book');
-        x = x + tw('Book') + 8;
-        imgui.SetCursorScreenPos({ x, y2 });
-        local b, bc = theme.digits('ns_mac_b' .. abbr, tonumber(j.macro.book) or 1, 1, 40);
-        if bc then j.macro.book = b; store.touch(); end
-        head_ring(dl, 'book', x, y2, x + dw, y2 + dh, 6);
-        x = x + dw + 14;
-        dl:AddText({ x, ty }, u32(C.muted), 'Page');
-        x = x + tw('Page') + 8;
-        imgui.SetCursorScreenPos({ x, y2 });
-        local p, pc = theme.digits('ns_mac_p' .. abbr, tonumber(j.macro.page) or 1, 1, 10);
-        if pc then j.macro.page = p; store.touch(); end
-        head_ring(dl, 'page', x, y2, x + select(1, theme.digits_size(10)), y2 + dh, 6);
-        x = x + select(1, theme.digits_size(10)) + 14;
-        if abbr == cur_abbr() and x + theme.pill_w('Set now') <= lx + W then
-            imgui.SetCursorScreenPos({ x, y2 + (dh - theme.pill_h()) / 2 });
-            local c, h = theme.button('##ns_mac_go', 'Set now', {});
-            if h then tip('Change to this book and page now'); end
-            if c then engine.apply_macros(); say('Macro book ' .. j.macro.book .. ', page ' .. j.macro.page .. '.'); end
-        end
-        next_row(y2, dh);
-    end
+    macro_rows(dl, abbr, j, lx, LW, W, row_label, next_row);
+    local y;
 
     -- lockstyle: Off / Global / Own, then (Own) Edit
     j.lockstyle = j.lockstyle or { mode = 'global', set = {} };
@@ -484,7 +506,8 @@ local function entry_header(dl, abbr, W)
     local y = select(2, imgui.GetCursorScreenPos());
     dl:AddText({ x0, y + (imgui.GetFrameHeight() - lh) / 2 }, u32(C.text), 'Active');
     imgui.SetCursorScreenPos({ x0 + 84, y + (imgui.GetFrameHeight() - 26) / 2 });
-    if theme.switch('##ns_entry_on', e.active == true) then e.active = not e.active; store.touch(); end
+    if theme.switch('##ns_entry_on', e.active == true) then e.active = not e.active; store.touch(); engine.entry_switched(e); end
+    do local a1, b1, a2, b2 = item_rect(); head_ring(dl, 'entry_on', a1, b1, a2, b2, (b2 - b1) / 2); end
     if imgui.IsItemHovered() then tip('On: its sets go on over your job\'s sets, whatever your job (Idle over Idle, and so on).\n/nswap entry ' .. (e.name or '') .. ' on|off does the same (in a macro, say).'); end
     -- delete
     local dl_label = (st.del_entry and st.del_entry.key == e.key and os.clock() - st.del_entry.at < 3) and 'Sure?' or 'Delete entry';
@@ -502,6 +525,23 @@ local function entry_header(dl, abbr, W)
         else st.del_entry = { key = e.key, at = os.clock() }; end
     end
     imgui.SetCursorScreenPos({ x0, y + imgui.GetFrameHeight() + 6 });
+    imgui.Dummy({ W, 0 });
+    -- macros (set as it's turned on)
+    do
+        local LW = 84;
+        local fh = imgui.GetFrameHeight();
+        local function row_label(text, hint_)
+            imgui.Spacing();
+            local _, yy = imgui.GetCursorScreenPos();
+            imgui.SetCursorScreenPos({ x0, yy });
+            imgui.AlignTextToFramePadding();
+            imgui.TextColored(C.text, text);
+            if hint_ and imgui.IsItemHovered() then tip(hint_); end
+            return yy;
+        end
+        local function next_row(yy, hh) imgui.SetCursorScreenPos({ x0, yy + hh + 4 }); imgui.Dummy({ W, 0 }); end
+        macro_rows(dl, abbr, store.job(abbr, true), x0, LW, W, row_label, next_row);
+    end
     local hx, hy = imgui.GetCursorScreenPos();
     local h = theme.wrapped(dl, hx, hy, e.active and 'On: these sets go on over your job\'s.' or 'Off: these sets are only worn with Equip now or a command.', W,
         u32({ C.muted[1], C.muted[2], C.muted[3], 0.8 }));
@@ -1362,6 +1402,9 @@ function ui.on_action(a)
             elseif a == 'left' then nav.zone = 'rail'; nav.moved = true;
             elseif it.key == 'mode' then store.set_mode(it.mode, not store.mode(it.mode));
             elseif it.key == 'macro' then j.macro.on = not j.macro.on; store.touch(); end
+        elseif a == 'ok' and it.key == 'entry_on' then
+            local en = store.entry(st.job);
+            if en then en.active = not en.active; store.touch(); engine.entry_switched(en); end
         elseif a == 'ok' then
             if it.key == 'sync' then
                 local jid = jobs.id(st.job);
@@ -1374,10 +1417,10 @@ function ui.on_action(a)
             elseif it.key == 'lockstyle' or it.key == 'edit' then
                 st.style = true; st.slot = nil; st.import = nil; st.set = nil; nav.zone = 'grid'; nav.eq = 1;
             elseif (it.key == 'book' or it.key == 'page') then
-                if usable_now(st.job) then engine.apply_macros(); say('Macro book ' .. j.macro.book .. ', page ' .. j.macro.page .. '.'); end
+                if macro_now_ok(st.job) then engine.apply_macros(); say('Macro book ' .. j.macro.book .. ', page ' .. j.macro.page .. '.'); end
             end
         elseif a == 'alt' then
-            if j.macro.on and usable_now(st.job) then engine.apply_macros(); say('Macro book ' .. j.macro.book .. ', page ' .. j.macro.page .. '.'); end
+            if j.macro.on and macro_now_ok(st.job) then engine.apply_macros(); say('Macro book ' .. j.macro.book .. ', page ' .. j.macro.page .. '.'); end
         elseif a == 'back' then nav.zone = 'rail'; nav.moved = true;
         end
         return;

@@ -256,6 +256,7 @@ local function step(s)
         if en == nil then say('"' .. run.cmd.name .. '": no custom entry called "' .. tostring(s.v) .. '" - skipped.'); return true; end
         en.active = (s.w == 'on') or (s.w ~= 'off' and not en.active);
         store.touch();
+        if commands.engine then pcall(commands.engine.entry_switched, en); end
         say(en.name .. ': ' .. (en.active and 'on.' or 'off.'));
         return true;
     elseif t == 'stop' then

@@ -151,6 +151,9 @@ item by searching. An entry has its own sets and commands, like a job, but works
 set of gathering gear is worn while you're idle, whatever job you're on. Off, its sets are only worn with *Equip now*
 or a command. Its commands' slash words work from any job. *Delete entry* (click twice) removes it with its sets.
 
+An entry can have its own **Macros** book and page too: switching it on changes to them, and switching it off goes
+back to your job's (if your job has macros set). While it's on, it also wins over your job's macros when you change job.
+
 ## Levels in a set
 
 **Level sync** (in a job's options, under Lockstyle, or `/nswap sync <level>`): wears that job's sets as if you were

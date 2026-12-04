@@ -738,11 +738,33 @@ function engine.style_changed(abbr)
     end);
 end
 
-function engine.apply_macros()
+-- The macro book / page to use now: the last active custom entry that has its own, else your job's
+function engine.macro_now()
+    local pick = nil;
+    for _, e in ipairs(store.entries()) do
+        local ej = e.active and store.job(e.key);
+        if ej and ej.macro and ej.macro.on then pick = ej.macro; end
+    end
+    if pick then return pick; end
     local abbr = engine.job_abbr();
     local j = abbr and store.job(abbr);
-    if j == nil or j.macro == nil or not j.macro.on then return false; end
-    local book, page = tonumber(j.macro.book) or 1, tonumber(j.macro.page) or 1;
+    if j and j.macro and j.macro.on then return j.macro; end
+    return nil;
+end
+
+-- A custom entry was turned on or off: if it has its own macros, change to them (on) or back to your job's (off)
+function engine.entry_switched(e)
+    local ej = e and store.job(e.key);
+    if not (ej and ej.macro and ej.macro.on) then return; end
+    if not engine.apply_macros() then return; end
+    local m = engine.macro_now();
+    say('Macro book ' .. m.book .. ', page ' .. m.page .. '.');
+end
+
+function engine.apply_macros()
+    local m = engine.macro_now();
+    if m == nil then return false; end
+    local book, page = tonumber(m.book) or 1, tonumber(m.page) or 1;
     AshitaCore:GetChatManager():QueueCommand(1, '/macro book ' .. book);
     engine.later(0.6, function() AshitaCore:GetChatManager():QueueCommand(1, '/macro set ' .. page); end);
     return true;
