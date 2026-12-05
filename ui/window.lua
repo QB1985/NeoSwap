@@ -813,7 +813,7 @@ local function job_column(dl, abbr, W, H)
     local tp = theme.segmented('##ns_coltab', { { 'sets', 'Sets (' .. ns .. ')', 'This job\'s gear sets' },
         { 'cmds', 'Commands (' .. nc_ .. ')', 'This job\'s own commands: steps NeoSwap runs for you (Elemental Siphon...)' } }, st.tab);
     if tp and tp ~= st.tab then st.tab = tp; st.import = nil; st.style = false; end
-    local n_items = (st.tab == 'cmds') and #commands.list(abbr) or store.count(abbr);
+    local n_items = (st.tab == 'cmds') and #commands.list(abbr) or (store.count(abbr) + 20);   -- (sets: and their group titles)
     if nav.zone == 'list' and (nav.row or 0) > n_items then nav.row = n_items; end   -- (an empty list: on "+ New")
     st.vis = {};
     st.pad_menu = (nav.zone == 'newmenu' and nav.shown() and st.tab ~= 'cmds') and nav.mrow or nil;
@@ -876,12 +876,40 @@ local function job_column(dl, abbr, W, H)
             groups[k][#groups[k] + 1] = s;
         end
         table.sort(order, function(a, b) return (KIND_ORDER[a] or 99) < (KIND_ORDER[b] or 99); end);
+        local folded = config.get('folded_kinds');
+        if type(folded) ~= 'table' then folded = {}; end
         for _, k in ipairs(order) do
+            -- the group's title: click it to fold the group's sets away (the controller: Confirm on it)
             local gx, gy = imgui.GetCursorScreenPos();
+            local shut = folded[k] == true;
             local label = ((rules.BY_KIND[k] and rules.BY_KIND[k].label) or k):upper();
-            theme.spaced(ldl, gx + 4, gy + 4, label, u32({ C.muted[1], C.muted[2], C.muted[3], 0.85 }), 1.5);
-            imgui.Dummy({ W, lh + 8 });
-            for _, s in ipairs(groups[k]) do set_card(ldl, abbr, s, W - 20, res, worn[s.id]); end
+            local hw = 14 + theme.spaced_w(label, 1.5) + 8 + tw('(' .. #groups[k] .. ')');
+            if imgui.InvisibleButton('##ns_grp_' .. k, { math.max(hw, 40), lh + 8 }) then
+                folded[k] = (not shut) or nil; config.set('folded_kinds', folded); shut = not shut;
+            end
+            local hov = imgui.IsItemHovered();
+            if hov then tip(shut and ('Show the ' .. label:lower() .. ' sets') or ('Fold the ' .. label:lower() .. ' sets away')); end
+            st.vis[#st.vis + 1] = 'K:' .. k;
+            if nav.is('list') and nav.row == #st.vis then
+                nav.ring(ldl, gx - 2, gy, gx + hw + 6, gy + lh + 8, 6);
+                if nav.moved then imgui.SetScrollHereY(0.5); nav.moved = false; end
+            end
+            local col = u32(hov and { 1, 1, 1, 1 } or { C.muted[1], C.muted[2], C.muted[3], 0.85 });
+            local ax, ay = gx + 6, gy + 4 + lh / 2;
+            if shut then ldl:AddTriangleFilled({ ax - 2.5, ay - 4 }, { ax + 3.5, ay }, { ax - 2.5, ay + 4 }, col);
+            else ldl:AddTriangleFilled({ ax - 4, ay - 2.5 }, { ax + 4, ay - 2.5 }, { ax, ay + 3.5 }, col); end
+            theme.spaced(ldl, gx + 16, gy + 4, label, col, 1.5);
+            ldl:AddText({ gx + 16 + theme.spaced_w(label, 1.5) + 8, gy + 4 }, u32({ C.muted[1], C.muted[2], C.muted[3], 0.6 }), '(' .. #groups[k] .. ')');
+            if shut then
+                -- folded: the names on one line, the worn one lit
+                local names = {};
+                for _, s in ipairs(groups[k]) do names[#names + 1] = s.name or '?'; end
+                theme.fit_text(ldl, gx + 16, gy + lh + 8, u32({ C.muted[1], C.muted[2], C.muted[3], 0.55 }), table.concat(names, ',  '), W - 40);
+                imgui.SetCursorScreenPos({ gx, gy + lh * 2 + 12 });
+                imgui.Dummy({ W - 20, 0 });
+            else
+                for _, s in ipairs(groups[k]) do set_card(ldl, abbr, s, W - 20, res, worn[s.id]); end
+            end
         end
     end
     card_menu(abbr);
@@ -1437,7 +1465,7 @@ function ui.pad_hint()
     local z = nav.zone;
     if z == 'list' then
         return st.tab == 'cmds' and 'Up / down: command (top: + New)   Confirm: open   Second: Run   Left: jobs   LB / RB: Sets / Commands'
-            or 'Up / down: set (top: + New set)   Confirm: open it   Second: Equip now   Left: jobs   Right: its slots   LB / RB: Sets / Commands';
+            or 'Up / down: set (top: + New set)   Confirm: open it (on a group title: fold it)   Second: Equip now   Left: jobs   Right: its slots   LB / RB: Sets / Commands';
     elseif z == 'head' then return 'Up / down: option   Left / right: change it (Right on a mode: in / out of the cycle)   Confirm: switch / edit   Second: macros now   Back: jobs';
     elseif z == 'newmenu' then return 'Up / down: pick   Confirm: make it   Back: the list';
     elseif z == 'grid' then return 'D-pad: slot   Confirm: its gear   Second: empty the slot   Back: the sets';
@@ -1474,7 +1502,11 @@ function ui.on_action(a)
             nav.moved = true;
         elseif a == 'right' or a == 'ok' then
             if st.job == 'global' then nav.zone = 'grid'; nav.eq = 1;
-            else nav.zone = 'list'; nav.row = 1; nav.moved = true; end
+            else
+                nav.zone = 'list'; nav.row = 1; nav.moved = true;
+                -- (land on the first set, not its group's title)
+                for i, v in ipairs(st.vis or {}) do if not (type(v) == 'string' and v:sub(1, 2) == 'K:') then nav.row = i; break; end end
+            end
         elseif a == 'back' then
             config.set('minimized', true);
         end
@@ -1576,12 +1608,19 @@ function ui.on_action(a)
         elseif a == 'left' or a == 'back' then nav.zone = 'rail'; nav.moved = true;
         elseif a == 'ok' and nav.row == 0 then
             nav.zone = 'newmenu'; nav.mrow = 1; st.pad_menu_moved = true; cview.pad.moved = true;
+        elseif a == 'ok' and type(id) == 'string' and id:sub(1, 2) == 'K:' then
+            -- a group's title: fold / show it
+            local f = config.get('folded_kinds');
+            if type(f) ~= 'table' then f = {}; end
+            local k = id:sub(3);
+            f[k] = (not f[k]) or nil;
+            config.set('folded_kinds', f);
         elseif a == 'ok' and id then
             if st.tab == 'cmds' then cview.on_pick(id);
             else ui.select_set(id); nav.zone = 'grid'; nav.eq = 1; end
         elseif a == 'right' then
             if st.tab == 'sets' and (st.set ~= nil or st.style) then nav.zone = 'grid'; nav.eq = nav.eq or 1; end
-        elseif a == 'alt' and id then
+        elseif a == 'alt' and id and not (type(id) == 'string' and id:sub(1, 2) == 'K:') then
             if st.tab == 'cmds' then
                 local c = commands.find(st.job, id);
                 if c and usable_now(st.job) then commands.start(st.job, c);
