@@ -306,8 +306,14 @@ local function head_items(abbr)
     if j.lockstyle and j.lockstyle.mode == 'job' then t[#t + 1] = { key = 'edit' }; end
     t[#t + 1] = { key = 'sync' };
     if jobs.synced(jobs.id(abbr)) then t[#t + 1] = { key = 'synclv' }; end
-    for _, m in ipairs(modes_for(abbr)) do t[#t + 1] = { key = 'mode', mode = m.name }; end
-    t[#t + 1] = { key = 'cycle_off' };
+    local ml = modes_for(abbr);
+    if #ml > 0 then
+        t[#t + 1] = { key = 'modes_fold' };
+        if config.get('modes_open') ~= false then
+            for _, m in ipairs(ml) do t[#t + 1] = { key = 'mode', mode = m.name }; end
+            t[#t + 1] = { key = 'cycle_off' };
+        end
+    end
     return t;
 end
 local function head_at(key, mode)
@@ -488,7 +494,26 @@ local function job_header(dl, abbr, W)
         local hk = require('core.hotkey').text();
         imgui.SetCursorScreenPos({ lx, select(2, imgui.GetCursorScreenPos()) + 6 });
         local hk_txt = hk and ('Hotkey: ' .. hk) or 'Hotkey: none (settings)';
-        theme.section('Modes', W, tw(hk_txt));
+        -- the title: click it (or the arrow) to fold the list away
+        local open = config.get('modes_open') ~= false;
+        local tx0, ty0 = imgui.GetCursorScreenPos();
+        local tl = 'Modes (' .. #list .. ')';
+        local tw_ = theme.spaced_w(tl:upper(), 2.5) + 22;
+        imgui.SetCursorScreenPos({ tx0, ty0 + 2 });
+        if imgui.InvisibleButton('##ns_md_fold', { tw_, lh + 4 }) then config.set('modes_open', not open); open = not open; end
+        local fh_ = imgui.IsItemHovered();
+        if fh_ then tip(open and 'Click to fold the modes away' or 'Click to show the modes'); end
+        do local a1, b1, a2, b2 = item_rect(); head_ring(dl, 'modes_fold', a1 - 4, b1 - 2, a2 + 4, b2 + 2, 6); end
+        imgui.SetCursorScreenPos({ tx0 + 16, ty0 });
+        theme.section(tl, W - 16, tw(hk_txt));
+        do
+            -- the arrow
+            local ac = u32(fh_ and { 1, 1, 1, 1 } or { 0.93, 0.90, 1.00, 0.8 });
+            local ax, ay = tx0 + 4, ty0 + 4 + lh / 2;
+            if open then dl:AddTriangleFilled({ ax - 4, ay - 3 }, { ax + 4, ay - 3 }, { ax, ay + 3 }, ac);
+            else dl:AddTriangleFilled({ ax - 3, ay - 4 }, { ax + 3, ay }, { ax - 3, ay + 4 }, ac); end
+        end
+        imgui.SetCursorScreenPos({ lx, select(2, imgui.GetCursorScreenPos()) });
         do
             local _, hy = imgui.GetCursorScreenPos();
             local ly = hy - imgui.GetTextLineHeight() - 2;
@@ -499,6 +524,17 @@ local function job_header(dl, abbr, W)
         end
         local pos = {};
         for i, m in ipairs(j.cycle) do pos[m] = i; end
+        if not open then
+            -- folded: just what's on, and the cycle
+            local on_ = {};
+            for _, m in ipairs(list) do if store.mode(m.name) then on_[#on_ + 1] = m.name:upper(); end end
+            local stops = {};
+            if #j.cycle > 0 and j.cycle_off ~= false then stops[1] = 'all off'; end
+            for _, m in ipairs(j.cycle) do stops[#stops + 1] = m:upper(); end
+            theme.text_wrap({ C.muted[1], C.muted[2], C.muted[3], 0.85 },
+                'On: ' .. (#on_ > 0 and table.concat(on_, ', ') or 'none') .. (#stops > 0 and ('     Cycle: ' .. table.concat(stops, ' > ')) or ''), W);
+            return;
+        end
         local CW = 92;                                                    -- (the cycle column)
         local SWX = lx + W - CW - 60;                                     -- (the switch column)
         for i, m in ipairs(list) do
@@ -1493,6 +1529,7 @@ function ui.on_action(a)
             elseif it.key == 'macro' then j.macro.on = not j.macro.on; store.touch();
             elseif it.key == 'mode' then store.set_mode(it.mode, not store.mode(it.mode));
             elseif it.key == 'cycle_off' then j.cycle_off = (j.cycle_off == false); store.touch();
+            elseif it.key == 'modes_fold' then config.set('modes_open', config.get('modes_open') == false);
             elseif it.key == 'lockstyle' and j.lockstyle.mode ~= 'job' then
                 j.lockstyle.mode = (j.lockstyle.mode == 'off') and 'global' or (j.lockstyle.mode == 'global' and 'job' or 'off'); store.touch(); engine.style_changed(st.job);
             elseif it.key == 'lockstyle' or it.key == 'edit' then

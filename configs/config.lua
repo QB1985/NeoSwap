@@ -26,6 +26,7 @@ local default_settings = T{
     -- on-screen command buttons (ui/buttons.lua)
     buttons_shown   = true;       -- show them
     buttons_locked  = false;      -- true: they can't be dragged
+    modes_open      = true;       -- the Modes list in a job's options is unfolded
     mode_key        = nil;        -- the hotkey that cycles your job's modes: { vk, ctrl, alt, shift } (core/hotkey.lua)
     buttons_snap    = true;       -- dragged near another, a button snaps beside it (a small gap between)
 
