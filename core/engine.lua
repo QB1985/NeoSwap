@@ -362,7 +362,7 @@ function engine.wear(set, hold)
     if set == nil then return 0; end
     local was = {};
     for i = 1, 16 do was[i] = engine.disabled[i]; engine.disabled[i] = false; end
-    local eff = tiers.effective(set, jobs.main_level());
+    local eff = tiers.effective_have(set, jobs.main_level(), rules.have);
     local n = equip_set(to_want(eff), 'auto');
     for i = 1, 16 do engine.disabled[i] = was[i]; end
     if hold then

@@ -173,6 +173,9 @@ slot. In the grid, a slot a level doesn't fill shows the piece carried on from b
 away when you switch to another (a set always keeps one). A gold dot marks the level your job wears now; the totals
 show the set as worn at the picked level, and the card's summary as worn at your job's level.
 
+If you don't have a piece (out of arrows, or it's in your Mog Safe), NeoSwap uses that slot from the set's next lower
+level instead, and so on down; if no level of the set has one you have, the slot is left to the sets under it.
+
 ## How sets combine
 
 Sets go on one over the other, so a set only needs the slots it changes:

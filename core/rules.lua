@@ -240,10 +240,17 @@ function rules.pick(sets, kinds, ctx)
 end
 
 -- Put sets one over the other: { [slot] = gear entry }
+-- (a piece you have, in reach: Inventory or a Wardrobe)
+function rules.have(e)
+    local bags = require('core.bags');
+    local _, reach = bags.owned_with(e);
+    return (reach or 0) > 0;
+end
+
 function rules.layer(hits, level)
     local out = {};
     for _, h in ipairs(hits) do
-        local gear = tiers.effective(h.set, level);
+        local gear = tiers.effective_have(h.set, level, rules.have);
         for s = 0, 15 do
             local g = gear[s];
             if g ~= nil and (g.id or g.remove) then out[s] = g; end
