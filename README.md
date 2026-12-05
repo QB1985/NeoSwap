@@ -156,6 +156,11 @@ back to your job's (if your job has macros set). While it's on, it also wins ove
 
 ## Levels in a set
 
+**Mode hotkey**: set a key in the settings (*Mode cycle hotkey*: Change, then press it, with Ctrl / Alt / Shift if you
+like). In each job's options, **Hotkey cycle** picks which modes it steps through on that job, in the order you click
+them, and whether *Off* (all of them off) is one of the stops. Pressing the key turns the next one on and the others
+off, and says which in chat. It does nothing while you're typing in chat or a text box.
+
 **Level sync** (in a job's options, under Lockstyle, or `/nswap sync <level>`): wears that job's sets as if you were
 that level - their level tiers, level conditions and the picker's level filter all follow it - until you turn it off.
 It never goes above your real level. The job's header and the bar at the bottom show *synced to ...* while it's on.
@@ -204,6 +209,7 @@ order (lower on top).
 | `/nswap stop` | stop the running command |
 | `/nswap mode <name> [on\|off\|toggle]` | switch a mode (toggle: the other way; also with no word) |
 | `/nswap sync <level>\|off` | level sync: wear your job's sets as at that level (`/nswap sync WAR 30` for another job) |
+| `/nswap cycle` | your job's hotkey cycle: the next of its modes goes on (the same as the mode hotkey) |
 | `/nswap cycle <mode> <mode> ...` | the next mode in the row goes on, the others off (Normal PDT MDT) |
 | `/nswap modes` | list your modes |
 | `/nswap disable <slot\|all>` / `enable` | NeoSwap leaves a slot alone / stops |

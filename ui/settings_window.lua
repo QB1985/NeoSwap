@@ -58,6 +58,32 @@ local function general(W)
     theme.row_switch('##ns_btnl', 'Lock command buttons', 'buttons_locked', 'On: the buttons can\'t be dragged by accident.');
     theme.row_switch('##ns_btns2', 'Snap command buttons', 'buttons_snap', 'On: drag a button near another and it lines up beside it, with a small gap (an outline shows where).');
 
+    -- the mode cycle hotkey
+    do
+        local hk = require('core.hotkey');
+        local x0 = imgui.GetCursorPosX();
+        imgui.AlignTextToFramePadding();
+        local hint_ = 'Press it to cycle your job\'s modes (the ones picked under Hotkey cycle in each job\'s options).\nNot while typing in chat or a text box.';
+        imgui.TextColored(C.text, 'Mode cycle hotkey');
+        if imgui.IsItemHovered() then tip(hint_); end
+        local cw, clw = 78, 64;
+        imgui.SameLine(x0 + W - cw - clw - 6);
+        local x, y = imgui.GetCursorScreenPos();
+        if theme.button('##ns_hk_set', hk.listen and 'Cancel' or 'Change', { w = cw, lit = hk.listen }) then hk.listen = not hk.listen; end
+        imgui.SetCursorScreenPos({ x + cw + 6, y });
+        if theme.button('##ns_hk_clr', 'Clear', { w = clw }) then config.set('mode_key', false); hk.listen = false; end
+        local txt = hk.listen and 'Press a key (with Ctrl / Alt / Shift if you like)... Esc: cancel' or (hk.text() or 'Not set');
+        local bx, by = imgui.GetCursorScreenPos();
+        local bh = imgui.GetFrameHeight();
+        local dl = imgui.GetWindowDrawList();
+        local pu = 0.5 + 0.5 * math.sin(os.clock() * 5);
+        dl:AddRectFilled({ bx, by }, { bx + W, by + bh }, u32(hk.listen and { NEON2[1], NEON2[2], NEON2[3], 0.10 + 0.10 * pu } or { 1, 1, 1, 0.04 }), bh / 2);
+        dl:AddRect({ bx, by }, { bx + W, by + bh }, u32(hk.listen and { NEON2[1], NEON2[2], NEON2[3], 0.9 } or { 1, 1, 1, 0.10 }), bh / 2, C.rall, 1);
+        local lw, lh = imgui.CalcTextSize(txt);
+        dl:AddText({ bx + (W - lw) / 2, by + (bh - lh) / 2 }, u32(hk.listen and NEON2 or { 1, 1, 1, hk.text() and 0.95 or 0.45 }), txt);
+        imgui.Dummy({ W, bh + 4 });
+    end
+
     theme.section('Swapping', W);
     theme.row_switch('##ns_eng', 'Swap gear', 'engine_on', 'Off: NeoSwap only edits sets, and your gear is left alone.');
     theme.row_switch('##ns_dbg', 'Show swaps in chat', 'debug', 'Print every piece NeoSwap puts on (to see what a set does).');

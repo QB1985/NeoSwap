@@ -287,6 +287,29 @@ function commands.cycle(text)
     return nxt;
 end
 
+-- A job's hotkey cycle (the job's options: which modes, and whether "all off" is a stop): the next stop goes on.
+-- j.cycle = { 'pdt', 'mdt' } (in that order), j.cycle_off ~= false: off -> PDT -> MDT -> off ...
+-- Returns the name now on, or false for all off; nil when the job has no modes in its cycle.
+function commands.cycle_job(abbr)
+    local j = abbr and store.job(abbr);
+    local list = j and j.cycle or {};
+    if #list == 0 then return nil; end
+    local stops = {};
+    if j.cycle_off ~= false then stops[1] = false; end
+    for _, m in ipairs(list) do stops[#stops + 1] = m; end
+    local at = 1;
+    for i, m in ipairs(stops) do if m and store.mode(m) then at = i; end end
+    if j.cycle_off == false then
+        local any = false;
+        for _, m in ipairs(list) do if store.mode(m) then any = true; end end
+        if not any then at = 0; end                                     -- (none on yet: start at the first)
+    end
+    local nxt = stops[(at % #stops) + 1];
+    for _, m in ipairs(list) do if m ~= nxt and store.mode(m) then store.set_mode(m, false); end end
+    if nxt then store.set_mode(nxt, true); end
+    return nxt;
+end
+
 function commands.tick()
     if run == nil then return; end
     if not store.is_entry(run.abbr) and jobs.ABBR[jobs.main()] ~= run.abbr then finish('Command stopped (job changed).'); return; end

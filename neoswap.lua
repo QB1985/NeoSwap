@@ -1,6 +1,6 @@
 addon.name    = 'NeoSwap';
 addon.author  = 'KS1985';
-addon.version = '0.10.6';
+addon.version = '0.11.0';
 addon.desc    = 'Gear swapping without writing a profile: build your sets in an equipment menu, say when each is worn (idle, engaged, resting, weapon skills, abilities, spells, ranged, items, pet moves, with conditions), see their bonuses and clashes. Lockstyle and macro book per job. Restyled after YunaUI.';
 addon.link    = 'https://github.com/QB1985/NeoSwap';
 
@@ -173,6 +173,9 @@ ashita.events.register('command', 'neoswap_command_cb', function(e)
         elseif v == 'off' or v == '0' then store.set_sync(abbr, nil); say(abbr .. ': level sync off.');
         elseif tonumber(v) then store.set_sync(abbr, tonumber(v)); say(abbr .. ': sets worn as at level ' .. jobs.synced(jobs.id(abbr)) .. '.');
         else err('Use: /nswap sync <level> | off'); end
+    elseif sub == 'cyclejob' or (sub == 'cycle' and (args[3] or '') == '') then
+        -- /nswap cycle (no names): your job's hotkey cycle
+        cycle_now();
     elseif sub == 'cycle' then
         -- /nswap cycle Normal PDT MDT  (or with commas)
         local text = rest:find(',', 1, true) and rest or rest:gsub('%s+', ',');
@@ -242,6 +245,18 @@ end);
 ----------------------------------------------------------------------------------------------------
 -- The controller
 ----------------------------------------------------------------------------------------------------
+-- the mode cycle hotkey
+local hotkey = require('core.hotkey');
+local function cycle_now()
+    local abbr = cur_abbr();
+    local r = commands.cycle_job(abbr);
+    if r == nil then say((abbr or 'This job') .. ' has no modes in its cycle: pick them in its options (Hotkey cycle).');
+    elseif r == false then say('Modes off.');
+    else say('Mode: ' .. r:upper() .. '.'); end
+end
+hotkey.on_press = cycle_now;
+ashita.events.register('key', 'neoswap_key_cb', function(e) pcall(hotkey.on_key, e); end);
+
 ashita.events.register('xinput_button', 'neoswap_xbtn_cb', function(e) pcall(pad.on_xinput_button, e); end);
 ashita.events.register('dinput_button', 'neoswap_dbtn_cb', function(e) pcall(pad.on_dinput_button, e); end);
 ashita.events.register('xinput_state', 'neoswap_xstate_cb', function(e) pcall(pad.on_xinput_state, e); end);

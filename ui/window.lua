@@ -469,6 +469,52 @@ local function job_header(dl, abbr, W)
         mode_pills(dl, ml, W - LW, 'ns_jm');
         imgui.EndGroup();
     end
+
+    -- the hotkey cycle: which modes the mode hotkey steps through on this job, in order (and "Off": all of them off)
+    do
+        local all = {};
+        local seen = {};
+        for m in pairs(store.data.modes or {}) do if not seen[m] then seen[m] = true; all[#all + 1] = m; end end
+        for _, m in ipairs(ml) do local k = m:lower(); if not seen[k] then seen[k] = true; all[#all + 1] = k; end end
+        table.sort(all);
+        if #all > 0 then
+            j.cycle = j.cycle or {};
+            local hk = require('core.hotkey').text();
+            y = row_label('Hotkey cycle', 'The modes the mode hotkey (' .. (hk or 'set it in the settings') .. ') steps through on ' .. abbr ..
+                ', in the order you pick them. "Off" turns them all off as one of the stops.\n/nswap cycle does the same (in a macro, say).');
+            imgui.SetCursorScreenPos({ lx + LW, y });
+            imgui.BeginGroup();
+            local cx, cy = lx + LW, y;
+            local function pill(id, label, on, hint_)
+                local pw = theme.pill_w(label);
+                if cx + pw > lx + W and cx > lx + LW then cx = lx + LW; cy = cy + theme.pill_h() + 6; end
+                local c, h = theme.pill(id, label, on, cx, cy);
+                if h then tip(hint_); end
+                cx = cx + pw + 6;
+                return c;
+            end
+            if pill('##ns_cy_off', 'Off', j.cycle_off ~= false, 'All of them off, as a stop in the cycle') then j.cycle_off = (j.cycle_off == false); store.touch(); end
+            local pos = {};
+            for i, m in ipairs(j.cycle) do pos[m] = i; end
+            for i, m in ipairs(all) do
+                local n = pos[m];
+                if pill('##ns_cy' .. i, (n and (n .. '. ') or '') .. m:upper(), n ~= nil, n and ('In the cycle (stop ' .. n .. '): click to take it out') or 'Click to add it to the cycle') then
+                    if n then table.remove(j.cycle, n); else j.cycle[#j.cycle + 1] = m; end
+                    store.touch();
+                end
+            end
+            imgui.SetCursorScreenPos({ lx, cy + theme.pill_h() + 4 });
+            imgui.Dummy({ W, 0 });
+            if #j.cycle > 0 then
+                local stops = {};
+                if j.cycle_off ~= false then stops[1] = 'Off'; end
+                for _, m in ipairs(j.cycle) do stops[#stops + 1] = m:upper(); end
+                imgui.SetCursorScreenPos({ lx + LW, select(2, imgui.GetCursorScreenPos()) });
+                theme.text_wrap({ C.muted[1], C.muted[2], C.muted[3], 0.8 }, (hk or 'No hotkey yet (settings)') .. ':  ' .. table.concat(stops, '  >  '), W - LW);
+            end
+            imgui.EndGroup();
+        end
+    end
 end
 
 -- A custom entry's header: its icon (click to change), name, on / off, delete
