@@ -271,6 +271,26 @@ local function modes_used(abbr)
     return t;
 end
 
+-- Words /nswap mode takes as on / off, never shown as modes of their own
+local NOT_MODES = { on = true, off = true, toggle = true, [''] = true };
+-- Every mode, for a job's Modes list: the ones its sets use or its cycle has first, then the rest. { { name, mine } }
+local function modes_for(abbr)
+    local j = store.job(abbr, true);
+    local mine, out, seen = {}, {}, {};
+    for _, m in ipairs(modes_used(abbr)) do mine[m:lower()] = true; end
+    for _, m in ipairs(j.cycle or {}) do mine[m:lower()] = true; end
+    local all = {};
+    for m in pairs(store.data.modes or {}) do all[#all + 1] = m:lower(); end
+    for m in pairs(mine) do all[#all + 1] = m; end
+    table.sort(all);
+    for _, pass in ipairs({ true, false }) do
+        for _, m in ipairs(all) do
+            if not seen[m] and not NOT_MODES[m] and (mine[m] == true) == pass then seen[m] = true; out[#out + 1] = { name = m, mine = pass }; end
+        end
+    end
+    return out;
+end
+
 -- The controller's stops in a job's header, top to bottom: { key, mode = name }
 local function head_items(abbr)
     if abbr == nil or abbr == 'global' then return {}; end
@@ -286,7 +306,8 @@ local function head_items(abbr)
     if j.lockstyle and j.lockstyle.mode == 'job' then t[#t + 1] = { key = 'edit' }; end
     t[#t + 1] = { key = 'sync' };
     if jobs.synced(jobs.id(abbr)) then t[#t + 1] = { key = 'synclv' }; end
-    for _, m in ipairs(modes_used(abbr)) do t[#t + 1] = { key = 'mode', mode = m }; end
+    for _, m in ipairs(modes_for(abbr)) do t[#t + 1] = { key = 'mode', mode = m.name }; end
+    t[#t + 1] = { key = 'cycle_off' };
     return t;
 end
 local function head_at(key, mode)
@@ -384,7 +405,7 @@ local function job_header(dl, abbr, W)
     j.macro = j.macro or { on = false, book = 1, page = 1 };
     -- (rows: the name on the left, the controls from LW on, everything kept inside the column's width W.
     --  Screen positions throughout: SameLine(x) would add the group's indent a second time.)
-    local LW = 84;
+    local LW = math.max(84, tw('Level sync'), tw('Lockstyle'), tw('Macros')) + 18;   -- (the longest label, and a gap)
     local lx = select(1, imgui.GetCursorScreenPos());
     local fh = imgui.GetFrameHeight();
     local function row_label(text, hint_)
@@ -460,59 +481,65 @@ local function job_header(dl, abbr, W)
         next_row(y, rh2);
     end
 
-    -- modes
-    local ml = modes_used(abbr);
-    if #ml > 0 then
-        y = row_label('Modes', 'Your own switches that sets can wait on');
-        imgui.SetCursorScreenPos({ lx + LW, y });
-        imgui.BeginGroup();
-        mode_pills(dl, ml, W - LW, 'ns_jm');
-        imgui.EndGroup();
-    end
-
-    -- the hotkey cycle: which modes the mode hotkey steps through on this job, in order (and "Off": all of them off)
-    do
-        local all = {};
-        local seen = {};
-        for m in pairs(store.data.modes or {}) do if not seen[m] then seen[m] = true; all[#all + 1] = m; end end
-        for _, m in ipairs(ml) do local k = m:lower(); if not seen[k] then seen[k] = true; all[#all + 1] = k; end end
-        table.sort(all);
-        if #all > 0 then
-            j.cycle = j.cycle or {};
-            local hk = require('core.hotkey').text();
-            y = row_label('Hotkey cycle', 'The modes the mode hotkey (' .. (hk or 'set it in the settings') .. ') steps through on ' .. abbr ..
-                ', in the order you pick them. "Off" turns them all off as one of the stops.\n/nswap cycle does the same (in a macro, say).');
-            imgui.SetCursorScreenPos({ lx + LW, y });
-            imgui.BeginGroup();
-            local cx, cy = lx + LW, y;
-            local function pill(id, label, on, hint_)
-                local pw = theme.pill_w(label);
-                if cx + pw > lx + W and cx > lx + LW then cx = lx + LW; cy = cy + theme.pill_h() + 6; end
-                local c, h = theme.pill(id, label, on, cx, cy);
-                if h then tip(hint_); end
-                cx = cx + pw + 6;
-                return c;
+    -- modes: one row each - its name, on / off, and its place in the hotkey cycle
+    local list = modes_for(abbr);
+    if #list > 0 then
+        j.cycle = j.cycle or {};
+        local hk = require('core.hotkey').text();
+        imgui.SetCursorScreenPos({ lx, select(2, imgui.GetCursorScreenPos()) + 6 });
+        local hk_txt = hk and ('Hotkey: ' .. hk) or 'Hotkey: none (settings)';
+        theme.section('Modes', W, tw(hk_txt));
+        do
+            local _, hy = imgui.GetCursorScreenPos();
+            local ly = hy - imgui.GetTextLineHeight() - 2;
+            dl:AddText({ lx + W - tw(hk_txt), ly }, u32({ C.muted[1], C.muted[2], C.muted[3], 0.8 }), hk_txt);
+            if imgui.IsMouseHoveringRect({ lx + W - tw(hk_txt), ly }, { lx + W, ly + lh }) then
+                tip('The mode hotkey steps through the modes numbered below, on ' .. abbr .. ', in that order.\nSet the key in the settings (General). /nswap cycle does the same.');
             end
-            if pill('##ns_cy_off', 'Off', j.cycle_off ~= false, 'All of them off, as a stop in the cycle') then j.cycle_off = (j.cycle_off == false); store.touch(); end
-            local pos = {};
-            for i, m in ipairs(j.cycle) do pos[m] = i; end
-            for i, m in ipairs(all) do
-                local n = pos[m];
-                if pill('##ns_cy' .. i, (n and (n .. '. ') or '') .. m:upper(), n ~= nil, n and ('In the cycle (stop ' .. n .. '): click to take it out') or 'Click to add it to the cycle') then
-                    if n then table.remove(j.cycle, n); else j.cycle[#j.cycle + 1] = m; end
-                    store.touch();
-                end
+        end
+        local pos = {};
+        for i, m in ipairs(j.cycle) do pos[m] = i; end
+        local CW = 92;                                                    -- (the cycle column)
+        local SWX = lx + W - CW - 60;                                     -- (the switch column)
+        for i, m in ipairs(list) do
+            local _, ry = imgui.GetCursorScreenPos();
+            local rh = math.max(fh, 26);
+            local on = store.mode(m.name);
+            -- name (this job's own modes bright, the rest dimmed)
+            dl:AddText({ lx, ry + (rh - lh) / 2 }, u32(m.mine and C.text or C.muted), m.name:upper());
+            if not m.mine and imgui.IsMouseHoveringRect({ lx, ry }, { SWX - 8, ry + rh }) then
+                tip('No ' .. abbr .. ' set waits on this mode. Switching it still affects other jobs\' sets that do.');
             end
-            imgui.SetCursorScreenPos({ lx, cy + theme.pill_h() + 4 });
+            -- on / off
+            imgui.SetCursorScreenPos({ SWX, ry + (rh - 26) / 2 });
+            if theme.switch('##ns_md_on' .. i, on) then store.set_mode(m.name, not on); end
+            do local a1, b1, a2, b2 = item_rect(); head_ring(dl, 'mode', a1, b1, a2, b2, (b2 - b1) / 2, m.name); end
+            if imgui.IsItemHovered() then tip('Mode "' .. m.name .. '": ' .. (on and 'on' or 'off') .. '. Click to switch (/nswap mode ' .. m.name .. ').'); end
+            -- in the hotkey cycle
+            local n = pos[m.name];
+            local lbl = n and ('Cycle #' .. n) or '+ Cycle';
+            local px = lx + W - CW;
+            if theme.pill('##ns_md_cy' .. i, lbl, n ~= nil, px, ry + (rh - theme.pill_h()) / 2) then
+                if n then table.remove(j.cycle, n); else j.cycle[#j.cycle + 1] = m.name; end
+                store.touch();
+            end
+            if imgui.IsMouseHoveringRect({ px, ry }, { px + theme.pill_w(lbl), ry + rh }) then
+                tip(n and ('Stop ' .. n .. ' of the hotkey cycle on ' .. abbr .. '. Click to take it out.') or ('Add to the hotkey cycle on ' .. abbr .. ' (after the ones already in it).'));
+            end
+            imgui.SetCursorScreenPos({ lx, ry + rh + 4 });
             imgui.Dummy({ W, 0 });
-            if #j.cycle > 0 then
-                local stops = {};
-                if j.cycle_off ~= false then stops[1] = 'Off'; end
-                for _, m in ipairs(j.cycle) do stops[#stops + 1] = m:upper(); end
-                imgui.SetCursorScreenPos({ lx + LW, select(2, imgui.GetCursorScreenPos()) });
-                theme.text_wrap({ C.muted[1], C.muted[2], C.muted[3], 0.8 }, (hk or 'No hotkey yet (settings)') .. ':  ' .. table.concat(stops, '  >  '), W - LW);
-            end
-            imgui.EndGroup();
+        end
+        -- the "all off" stop
+        local _, oy = imgui.GetCursorScreenPos();
+        local cc, ch = theme.checkbox('##ns_cy_off', 'The cycle also stops at "all off"', j.cycle_off ~= false);
+        if cc then j.cycle_off = (j.cycle_off == false); store.touch(); end
+        if ch then tip('On: after the last mode, the hotkey turns them all off before starting again.'); end
+        do local a1, b1, a2, b2 = item_rect(); head_ring(dl, 'cycle_off', a1, b1, a2, b2, 6); end
+        if #j.cycle > 0 then
+            local stops = {};
+            if j.cycle_off ~= false then stops[1] = 'all off'; end
+            for _, m in ipairs(j.cycle) do stops[#stops + 1] = m:upper(); end
+            theme.text_wrap({ C.muted[1], C.muted[2], C.muted[3], 0.8 }, 'Hotkey: ' .. table.concat(stops, '  >  '), W);
         end
     end
 end
@@ -1378,7 +1405,7 @@ function ui.pad_hint()
     if z == 'list' then
         return st.tab == 'cmds' and 'Up / down: command (top: + New)   Confirm: open   Second: Run   Left: jobs   LB / RB: Sets / Commands'
             or 'Up / down: set (top: + New set)   Confirm: open it   Second: Equip now   Left: jobs   Right: its slots   LB / RB: Sets / Commands';
-    elseif z == 'head' then return 'Up / down: option   Left / right: change it (Left on a switch: jobs)   Confirm: switch / edit   Second: macros now   Back: jobs';
+    elseif z == 'head' then return 'Up / down: option   Left / right: change it (Right on a mode: in / out of the cycle)   Confirm: switch / edit   Second: macros now   Back: jobs';
     elseif z == 'newmenu' then return 'Up / down: pick   Confirm: make it   Back: the list';
     elseif z == 'grid' then return 'D-pad: slot   Confirm: its gear   Second: empty the slot   Back: the sets';
     elseif z == 'picker' then return 'Up / down: piece   Confirm: put it in the slot   Back: the slots'; end
@@ -1446,7 +1473,14 @@ function ui.on_action(a)
                 k = math.max(1, math.min(3, k + d));
                 if LS[k] ~= j.lockstyle.mode then j.lockstyle.mode = LS[k]; store.touch(); engine.style_changed(st.job); if LS[k] ~= 'job' then st.style = false; end end
             elseif a == 'left' then nav.zone = 'rail'; nav.moved = true;
-            elseif it.key == 'mode' then store.set_mode(it.mode, not store.mode(it.mode));
+            elseif it.key == 'mode' then
+                -- left / right on a mode: in / out of the hotkey cycle
+                j.cycle = j.cycle or {};
+                local n = nil;
+                for i, m in ipairs(j.cycle) do if m == it.mode then n = i; end end
+                if n then table.remove(j.cycle, n); else j.cycle[#j.cycle + 1] = it.mode; end
+                store.touch();
+            elseif it.key == 'cycle_off' then j.cycle_off = (j.cycle_off == false); store.touch();
             elseif it.key == 'macro' then j.macro.on = not j.macro.on; store.touch(); end
         elseif a == 'ok' and it.key == 'entry_on' then
             local en = store.entry(st.job);
@@ -1458,6 +1492,7 @@ function ui.on_action(a)
                 else store.set_sync(st.job, math.max(1, (jobs.real_level(jid) > 1) and (jobs.real_level(jid) - 1) or 50)); end
             elseif it.key == 'macro' then j.macro.on = not j.macro.on; store.touch();
             elseif it.key == 'mode' then store.set_mode(it.mode, not store.mode(it.mode));
+            elseif it.key == 'cycle_off' then j.cycle_off = (j.cycle_off == false); store.touch();
             elseif it.key == 'lockstyle' and j.lockstyle.mode ~= 'job' then
                 j.lockstyle.mode = (j.lockstyle.mode == 'off') and 'global' or (j.lockstyle.mode == 'global' and 'job' or 'off'); store.touch(); engine.style_changed(st.job);
             elseif it.key == 'lockstyle' or it.key == 'edit' then

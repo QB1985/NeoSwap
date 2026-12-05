@@ -296,7 +296,8 @@ function commands.cycle_job(abbr)
     if #list == 0 then return nil; end
     local stops = {};
     if j.cycle_off ~= false then stops[1] = false; end
-    for _, m in ipairs(list) do stops[#stops + 1] = m; end
+    for _, m in ipairs(list) do if m ~= 'off' and m ~= 'on' and m ~= 'toggle' then stops[#stops + 1] = m; end end
+    if #stops == 0 or (#stops == 1 and stops[1] == false) then return nil; end
     local at = 1;
     for i, m in ipairs(stops) do if m and store.mode(m) then at = i; end end
     if j.cycle_off == false then

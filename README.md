@@ -157,8 +157,9 @@ back to your job's (if your job has macros set). While it's on, it also wins ove
 ## Levels in a set
 
 **Mode hotkey**: set a key in the settings (*Mode cycle hotkey*: Change, then press it, with Ctrl / Alt / Shift if you
-like). In each job's options, **Hotkey cycle** picks which modes it steps through on that job, in the order you click
-them, and whether *Off* (all of them off) is one of the stops. Pressing the key turns the next one on and the others
+like). In each job's options, the **Modes** list has a row per mode: its on / off switch and **+ Cycle**, which adds it
+to the hotkey cycle on that job (numbered in the order you add them), and a checkbox for whether *all off* is one of the
+stops. The job's own modes (the ones its sets wait on) come first; the rest are dimmed. Pressing the key turns the next one on and the others
 off, and says which in chat. It does nothing while you're typing in chat or a text box.
 
 **Level sync** (in a job's options, under Lockstyle, or `/nswap sync <level>`): wears that job's sets as if you were
