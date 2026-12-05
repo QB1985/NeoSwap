@@ -494,34 +494,31 @@ local function job_header(dl, abbr, W)
         local hk = require('core.hotkey').text();
         imgui.SetCursorScreenPos({ lx, select(2, imgui.GetCursorScreenPos()) + 6 });
         local hk_txt = hk and ('Hotkey: ' .. hk) or 'Hotkey: none (settings)';
-        -- the title: click it (or the arrow) to fold the list away
+        -- the title: an arrow, MODES (n), a rule, and the hotkey on the right - click the arrow or the name to fold the list
         local open = config.get('modes_open') ~= false;
         local tx0, ty0 = imgui.GetCursorScreenPos();
-        local tl = 'Modes (' .. #list .. ')';
-        local tw_ = theme.spaced_w(tl:upper(), 2.5) + 22;
-        imgui.SetCursorScreenPos({ tx0, ty0 + 2 });
-        if imgui.InvisibleButton('##ns_md_fold', { tw_, lh + 4 }) then config.set('modes_open', not open); open = not open; end
+        local tl = ('Modes (' .. #list .. ')'):upper();
+        local AW = 16;                                                   -- (room for the arrow)
+        local tw_ = AW + theme.spaced_w(tl, 2.5);
+        imgui.SetCursorScreenPos({ tx0, ty0 });
+        if imgui.InvisibleButton('##ns_md_fold', { tw_ + 6, lh + 4 }) then config.set('modes_open', not open); open = not open; end
         local fh_ = imgui.IsItemHovered();
         if fh_ then tip(open and 'Click to fold the modes away' or 'Click to show the modes'); end
-        do local a1, b1, a2, b2 = item_rect(); head_ring(dl, 'modes_fold', a1 - 4, b1 - 2, a2 + 4, b2 + 2, 6); end
-        imgui.SetCursorScreenPos({ tx0 + 16, ty0 });
-        theme.section(tl, W - 16, tw(hk_txt));
-        do
-            -- the arrow
-            local ac = u32(fh_ and { 1, 1, 1, 1 } or { 0.93, 0.90, 1.00, 0.8 });
-            local ax, ay = tx0 + 4, ty0 + 4 + lh / 2;
-            if open then dl:AddTriangleFilled({ ax - 4, ay - 3 }, { ax + 4, ay - 3 }, { ax, ay + 3 }, ac);
-            else dl:AddTriangleFilled({ ax - 3, ay - 4 }, { ax + 3, ay }, { ax - 3, ay + 4 }, ac); end
+        head_ring(dl, 'modes_fold', tx0 - 4, ty0 - 2, tx0 + tw_ + 10, ty0 + lh + 6, 6);
+        local tc = u32(fh_ and { 1, 1, 1, 1 } or { 0.93, 0.90, 1.00, 1 });
+        local ax, ay = tx0 + 5, ty0 + 2 + lh / 2;
+        if open then dl:AddTriangleFilled({ ax - 4, ay - 2.5 }, { ax + 4, ay - 2.5 }, { ax, ay + 3.5 }, tc);
+        else dl:AddTriangleFilled({ ax - 2.5, ay - 4 }, { ax + 3.5, ay }, { ax - 2.5, ay + 4 }, tc); end
+        theme.spaced(dl, tx0 + AW, ty0 + 2, tl, tc, 2.5);
+        local hk_w = tw(hk_txt);
+        local rx1, rx2 = tx0 + tw_ + 14, lx + W - hk_w - 10;
+        if rx2 > rx1 then dl:AddLine({ rx1, ty0 + 2 + lh / 2 }, { rx2, ty0 + 2 + lh / 2 }, u32({ 1, 1, 1, 0.08 }), 1); end
+        dl:AddText({ lx + W - hk_w, ty0 + 2 }, u32({ C.muted[1], C.muted[2], C.muted[3], 0.8 }), hk_txt);
+        if imgui.IsMouseHoveringRect({ lx + W - hk_w, ty0 }, { lx + W, ty0 + lh + 4 }) then
+            tip('The mode hotkey steps through the modes numbered below, on ' .. abbr .. ', in that order.\nSet the key in the settings (General). /nswap cycle does the same.');
         end
-        imgui.SetCursorScreenPos({ lx, select(2, imgui.GetCursorScreenPos()) });
-        do
-            local _, hy = imgui.GetCursorScreenPos();
-            local ly = hy - imgui.GetTextLineHeight() - 2;
-            dl:AddText({ lx + W - tw(hk_txt), ly }, u32({ C.muted[1], C.muted[2], C.muted[3], 0.8 }), hk_txt);
-            if imgui.IsMouseHoveringRect({ lx + W - tw(hk_txt), ly }, { lx + W, ly + lh }) then
-                tip('The mode hotkey steps through the modes numbered below, on ' .. abbr .. ', in that order.\nSet the key in the settings (General). /nswap cycle does the same.');
-            end
-        end
+        imgui.SetCursorScreenPos({ lx, ty0 + lh + 10 });
+        imgui.Dummy({ W, 0 });
         local pos = {};
         for i, m in ipairs(j.cycle) do pos[m] = i; end
         if not open then
