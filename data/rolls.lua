@@ -1,0 +1,33 @@
+-- rolls.lua : Corsair's Phantom Rolls for the Roll Tracker (ui/rolls.lua).
+-- Each: the roll's name, its lucky and unlucky numbers, what it gives (stat, unit) and how much for a total of 1 to 11,
+-- plus its job-ability id in the action packet (id) as a fallback when the name can't be read.
+-- The amounts are the usual base values, before Corsair gear and merits. Edit them here if your server differs.
+return {
+    { id = 98,  name = "Fighter's Roll",    lucky = 5, unlucky = 9,  stat = 'Double Atk',  unit = '%',  v = { 2, 2, 3, 4, 12, 5, 6, 7, 1, 9, 18 } },
+    { id = 99,  name = "Monk's Roll",       lucky = 3, unlucky = 7,  stat = 'Subtle Blow',    unit = '',   v = { 8, 10, 32, 12, 14, 4, 16, 20, 22, 24, 40 } },
+    { id = 100, name = "Healer's Roll",     lucky = 3, unlucky = 7,  stat = 'Cure recv',  unit = '%',  v = { 3, 4, 12, 5, 6, 1, 7, 8, 9, 10, 16 } },
+    { id = 101, name = "Wizard's Roll",     lucky = 5, unlucky = 9,  stat = 'Magic Atk',      unit = '',   v = { 4, 6, 8, 10, 25, 12, 14, 17, 2, 20, 30 } },
+    { id = 102, name = "Warlock's Roll",    lucky = 4, unlucky = 8,  stat = 'Magic Acc',      unit = '',   v = { 2, 3, 4, 12, 5, 6, 7, 1, 8, 9, 15 } },
+    { id = 103, name = "Rogue's Roll",      lucky = 5, unlucky = 9,  stat = 'Crit rate',      unit = '%',  v = { 1, 2, 3, 4, 10, 5, 6, 6, 1, 7, 14 } },
+    { id = 104, name = "Gallant's Roll",    lucky = 3, unlucky = 7,  stat = 'Defense',        unit = '%',  v = { 4, 5, 15, 6, 7, 8, 3, 9, 10, 11, 20 } },
+    { id = 105, name = "Chaos Roll",        lucky = 4, unlucky = 8,  stat = 'Attack',         unit = '%',  v = { 6, 8, 9, 25, 11, 13, 16, 3, 17, 19, 31 } },
+    { id = 106, name = "Beast Roll",        lucky = 4, unlucky = 8,  stat = 'Pet Atk',     unit = '%',  v = { 6, 8, 9, 25, 11, 13, 16, 3, 17, 19, 31 } },
+    { id = 107, name = "Choral Roll",       lucky = 2, unlucky = 6,  stat = 'Interrupt -', unit = '%', v = { 8, 42, 11, 15, 19, 4, 23, 27, 31, 35, 50 } },
+    { id = 108, name = "Hunter's Roll",     lucky = 4, unlucky = 8,  stat = 'Accuracy',       unit = '',   v = { 10, 13, 15, 40, 18, 20, 25, 5, 27, 30, 50 } },
+    { id = 109, name = "Samurai Roll",      lucky = 2, unlucky = 6,  stat = 'Store TP',       unit = '',   v = { 8, 32, 10, 12, 14, 4, 16, 20, 22, 24, 40 } },
+    { id = 110, name = "Ninja Roll",        lucky = 4, unlucky = 8,  stat = 'Evasion',        unit = '',   v = { 10, 13, 15, 40, 18, 20, 25, 5, 27, 30, 50 } },
+    { id = 111, name = "Drachen Roll",      lucky = 4, unlucky = 8,  stat = 'Pet Acc',   unit = '',   v = { 10, 13, 15, 40, 18, 20, 25, 5, 28, 30, 50 } },
+    { id = 112, name = "Evoker's Roll",     lucky = 5, unlucky = 9,  stat = 'Refresh',        unit = '',   v = { 1, 1, 1, 1, 3, 2, 2, 2, 1, 3, 4 } },
+    { id = 113, name = "Magus's Roll",      lucky = 2, unlucky = 6,  stat = 'Magic Def',      unit = '',   v = { 5, 20, 6, 8, 9, 3, 10, 13, 14, 15, 25 } },
+    { id = 114, name = "Corsair's Roll",    lucky = 5, unlucky = 9,  stat = 'EXP',            unit = '%',  v = { 10, 11, 11, 12, 20, 13, 15, 16, 8, 17, 24 } },
+    { id = 115, name = "Puppet Roll",       lucky = 3, unlucky = 7,  stat = 'Pet M.Atk',  unit = '',   v = { 4, 5, 18, 7, 9, 10, 2, 11, 13, 15, 22 } },
+    { id = 116, name = "Dancer's Roll",     lucky = 3, unlucky = 7,  stat = 'Regen',          unit = '',   v = { 3, 4, 12, 5, 6, 7, 1, 8, 9, 10, 16 } },
+    { id = 117, name = "Scholar's Roll",    lucky = 2, unlucky = 6,  stat = 'Conserve MP',    unit = '%',  v = { 2, 10, 3, 4, 4, 1, 5, 6, 7, 7, 12 } },
+    { id = 118, name = "Bolter's Roll",     lucky = 3, unlucky = 9,  stat = 'Move speed',     unit = '%',  v = { 6, 6, 16, 8, 8, 10, 10, 12, 4, 14, 20 } },
+    { id = 119, name = "Caster's Roll",     lucky = 2, unlucky = 7,  stat = 'Fast Cast',      unit = '%',  v = { 6, 15, 7, 8, 9, 10, 3, 11, 12, 13, 20 } },
+    { id = 120, name = "Courser's Roll",    lucky = 3, unlucky = 9,  stat = 'Snapshot',       unit = '%',  v = { 2, 3, 11, 4, 5, 6, 7, 8, 1, 10, 12 } },
+    { id = 121, name = "Blitzer's Roll",    lucky = 4, unlucky = 9,  stat = 'Delay -',        unit = '%',  v = { 2, 3, 4, 11, 5, 6, 7, 8, 1, 10, 12 } },
+    { id = 122, name = "Tactician's Roll",  lucky = 5, unlucky = 8,  stat = 'Regain',         unit = '',   v = { 10, 10, 10, 10, 30, 10, 10, 0, 20, 20, 40 } },
+    { id = 302, name = "Allies' Roll",      lucky = 3, unlucky = 10, stat = 'SC dmg', unit = '%',  v = { 2, 3, 20, 5, 7, 9, 11, 13, 15, 1, 25 } },
+    { id = 303, name = "Miser's Roll",      lucky = 5, unlucky = 7,  stat = 'Save TP',        unit = '',   v = { 30, 50, 70, 90, 200, 110, 20, 130, 150, 170, 250 } },
+};

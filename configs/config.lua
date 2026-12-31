@@ -31,6 +31,10 @@ local default_settings = T{
     mode_key        = nil;        -- the hotkey that cycles your job's modes: { vk, ctrl, alt, shift } (core/hotkey.lua)
     buttons_snap    = true;       -- dragged near another, a button snaps beside it (a small gap between)
 
+    -- the Corsair Roll Tracker (ui/rolls.lua): where it sits
+    rolls_x         = 40;
+    rolls_y         = 220;
+
     -- the engine
     engine_on       = true;       -- swap gear (off: NeoSwap only edits sets)
     debug           = false;      -- print every swap in chat

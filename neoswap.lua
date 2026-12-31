@@ -1,6 +1,6 @@
 addon.name    = 'NeoSwap';
 addon.author  = 'KS1985';
-addon.version = '0.11.6';
+addon.version = '0.12.0';
 addon.desc    = 'Gear swapping without writing a profile: build your sets in an equipment menu, say when each is worn (idle, engaged, resting, weapon skills, abilities, spells, ranged, items, pet moves, with conditions), see their bonuses and clashes. Lockstyle and macro book per job. Restyled after YunaUI.';
 addon.link    = 'https://github.com/QB1985/NeoSwap';
 
@@ -24,6 +24,7 @@ local nav     = require('ui.nav');
 local ui      = require('ui.window');
 local settings_window = require('ui.settings_window');
 local buttons = require('ui.buttons');
+local rolls   = require('ui.rolls');
 
 local function say(msg) print(chat.header(addon.name) .. chat.message(msg)); end
 local function err(msg) print(chat.header(addon.name) .. chat.error(msg)); end
@@ -231,6 +232,7 @@ ashita.events.register('packet_in', 'neoswap_packet_in_cb', function(e)
     end
     local ok, er = pcall(engine.on_packet_in, e);
     if not ok and config.get('debug') then err('packet_in: ' .. tostring(er)); end
+    if id == 0x028 then pcall(rolls.on_packet, e); elseif id == 0x00A then rolls.on_zone(); end
 end);
 
 ashita.events.register('packet_out', 'neoswap_packet_out_cb', function(e)
@@ -273,6 +275,7 @@ ashita.events.register('d3d_present', 'neoswap_present_cb', function()
     pcall(store.tick);
     ui.draw();
     pcall(buttons.draw);
+    pcall(rolls.draw);
     settings_window.draw();
 end);
 

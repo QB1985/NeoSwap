@@ -83,6 +83,17 @@ held together such as Back + Start), and change any binding (Change, then press 
 - While NeoSwap is open its buttons don't reach the game (*Keep NeoSwap's buttons from the game*).
 - Names, conditions and timings are set with the mouse and keyboard.
 
+## Job features
+
+Each job's options have a **Job features** row. The first one is the **Corsair Roll Tracker**: a small on-screen list of your Phantom Rolls as you roll them.
+
+- One line per roll: the number you rolled, the roll's lucky / unlucky numbers, what it gives, a 1-11 strip and the time left.
+- A lucky roll shows a gold number, an unlucky one pulses red, an 11 strobes through the rainbow, and a bust goes grey.
+- The total of every active roll sits underneath.
+- Only your own rolls. It runs on COR (on by default), and on any other job whose switch is on while Corsair is your support job.
+- Drag it to move it. While the NeoSwap window is open it shows even with no rolls up, so you can place it.
+- Roll values are the usual base amounts, in `data/rolls.lua`. Edit them there if your server differs.
+
 ## Augments
 
 NeoSwap reads the augments on your gear (the decoding is LuAshitacast's). In the piece list each copy is its own

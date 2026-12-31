@@ -306,6 +306,7 @@ local function head_items(abbr)
     if j.lockstyle and j.lockstyle.mode == 'job' then t[#t + 1] = { key = 'edit' }; end
     t[#t + 1] = { key = 'sync' };
     if jobs.synced(jobs.id(abbr)) then t[#t + 1] = { key = 'synclv' }; end
+    t[#t + 1] = { key = 'rolls' };
     local ml = modes_for(abbr);
     if #ml > 0 then
         t[#t + 1] = { key = 'modes_fold' };
@@ -485,6 +486,25 @@ local function job_header(dl, abbr, W)
             rh2 = math.max(rh2, dh);
         end
         next_row(y, rh2);
+    end
+
+    -- job features: extras for this job (for now, the Corsair Roll Tracker - shown on every job, for /COR)
+    do
+        local rt = require('ui.rolls');
+        local on = rt.wanted(abbr);
+        local cor = (abbr == 'COR');
+        y = row_label('Job features', 'Extras that run while you\'re on ' .. abbr .. '.');
+        imgui.SetCursorScreenPos({ lx + LW, y + (fh - 26) / 2 });
+        if theme.switch('##ns_feat_rolls', on) then rt.set_wanted(abbr, not on); on = not on; end
+        do local a1, b1, a2, b2 = item_rect(); head_ring(dl, 'rolls', a1, b1, a2, b2, (b2 - b1) / 2); end
+        local lbl = cor and 'Roll Tracker' or 'Roll Tracker (with /COR)';
+        if imgui.IsItemHovered() or imgui.IsMouseHoveringRect({ lx + LW + 50, y }, { lx + W, y + fh }) then
+            tip('Roll Tracker: ' .. (on and 'on' or 'off') .. '\nShows your Phantom Rolls on screen as you roll: the number against the roll\'s lucky (gold) and unlucky (red) numbers, 11 in rainbow, busts in grey, each roll\'s effect and time left, and the total of them all.\n' ..
+                (cor and 'Works whenever you\'re COR, whatever your support job.' or ('Works on ' .. abbr .. ' when Corsair is your support job.')) ..
+                '\nDrag it to move it. While this window is open it shows even with no rolls up, so you can place it.');
+        end
+        dl:AddText({ lx + LW + 56, y + (fh - lh) / 2 }, u32(on and C.text or C.muted), lbl);
+        next_row(y, math.max(fh, 26));
     end
 
     -- modes: one row each - its name, on / off, and its place in the hotkey cycle
@@ -1551,7 +1571,9 @@ function ui.on_action(a)
             local en = store.entry(st.job);
             if en then en.active = not en.active; store.touch(); engine.entry_switched(en); end
         elseif a == 'ok' then
-            if it.key == 'sync' then
+            if it.key == 'rolls' then
+                local rt = require('ui.rolls'); rt.set_wanted(st.job, not rt.wanted(st.job));
+            elseif it.key == 'sync' then
                 local jid = jobs.id(st.job);
                 if jobs.synced(jid) then store.set_sync(st.job, nil);
                 else store.set_sync(st.job, math.max(1, (jobs.real_level(jid) > 1) and (jobs.real_level(jid) - 1) or 50)); end
