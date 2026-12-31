@@ -163,6 +163,7 @@ end
 local ABILITY_TYPES = { { name = 'Blood Pact: Rage', group = 'every Rage pact' }, { name = 'Blood Pact: Ward', group = 'every Ward pact' },
                         { name = 'Ready', group = 'every Ready move' }, { name = 'Corsair Roll', group = 'every roll' },
                         { name = 'Quick Draw', group = 'every shot' }, { name = 'Rune Enchantment', group = 'every rune' } };
+for _, g in ipairs(require('data.ability_groups')) do ABILITY_TYPES[#ABILITY_TYPES + 1] = { name = g.name, group = g.group }; end
 
 ----------------------------------------------------------------------------------------------------
 -- One condition's value

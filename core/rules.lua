@@ -187,6 +187,26 @@ local function has_name(list, name)
     return false;
 end
 
+-- Group names ("Steps") -> { [member name lowercased] = true }, from data/ability_groups.lua
+local GROUP_OF = {};
+for _, g in ipairs(require('data.ability_groups')) do
+    local m = {};
+    for _, n in ipairs(g.members) do m[n:lower()] = true; end
+    GROUP_OF[g.name:lower()] = m;
+    for _, a in ipairs(g.also or {}) do GROUP_OF[a:lower()] = GROUP_OF[a:lower()] or m; end
+end
+-- Is `name` in a group listed in `names`? ("Steps" listed and Box Step used)
+local function in_group(names, name)
+    if name == nil then return false; end
+    local n = name:lower();
+    for _, l in ipairs(names or {}) do
+        local g = GROUP_OF[tostring(l):lower()];
+        if g and g[n] and tostring(l):lower() ~= n then return true; end
+    end
+    return false;
+end
+rules.in_group = in_group;
+
 -- How narrow a set's trigger is for this action (0: doesn't apply). Broad sets go on first, narrow ones over them.
 function rules.fit(w, ctx)
     local k = rules.BY_KIND[w.kind];
@@ -205,6 +225,8 @@ function rules.fit(w, ctx)
         -- an ability type ("Blood Pact: Rage") covers every ability of that type
         local at = a and (a.ability_type or a.type);
         if at and has_name(names, at) then return 20; end
+        -- a group of abilities by name ("Steps" covers Quickstep, Box Step...)
+        if a and in_group(names, a.name) then return 20; end
         return 0;
     end
     return 10;
