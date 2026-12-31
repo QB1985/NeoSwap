@@ -27,6 +27,20 @@ wheel.ORDER = {
 };
 local UNIVERSAL = 'Chonofuda';         -- the tool any elemental Ninjutsu can use
 local TIERS = { 'San', 'Ni', 'Ichi' };
+local TIER_MARK = { Ichi = 'I', Ni = 'II', San = 'III' };
+
+-- Which tiers the wheel may cast (the I / II / III toggles above it), kept in the settings: { Ichi = true, ... }
+function wheel.tier_on(t)
+    local c = config.get('wheel_tiers');
+    if type(c) ~= 'table' then return true; end
+    return c[t] ~= false;
+end
+function wheel.set_tier(t, on)
+    local c = {};
+    for _, k in ipairs(TIERS) do c[k] = wheel.tier_on(k); end
+    c[t] = on and true or false;
+    config.set('wheel_tiers', c);
+end
 local AFTER_CAST = 3.2;                -- seconds after a cast finishes before the next one
 local PENDING_MAX = 8;                 -- seconds to wait for a cast we asked for to start / finish
 
@@ -98,14 +112,18 @@ end
 local function pick(i)
     local el = wheel.ORDER[i];
     local lv = nin_level();
-    local any = false;
+    local any, picked = false, false;
     for _, t in ipairs(TIERS) do
+      if wheel.tier_on(t) then
+        picked = true;
         local s = game.spell_info(el.name .. ': ' .. t);
         if s and s.jobs[NIN] and s.jobs[NIN] <= lv and known(s.id) then
             any = true;
             if recast_ready(s.id) then return s; end
         end
+      end
     end
+    if not picked then return nil, 'no tier'; end
     return nil, any and 'recast' or 'unknown';
 end
 
@@ -177,7 +195,8 @@ function wheel.tick()
     warned_tool = nil;
     local s, why = pick(i);
     if s == nil then
-        if why == 'unknown' then pause('no ' .. el.name .. ' to cast'); else wheel.state, wheel.why = 'waiting', 'recast'; end
+        if why == 'no tier' then pause('no tier picked');
+        elseif why == 'unknown' then pause('no ' .. el.name .. ' in your tiers'); else wheel.state, wheel.why = 'waiting', 'recast'; end
         return;
     end
     wheel.state, wheel.why = 'casting', nil;
@@ -240,7 +259,8 @@ function wheel.draw()
     local label = nil;
     if wheel.state == 'paused' then label = 'paused: ' .. tostring(wheel.why or '');
     elseif not wheel.running then label = 'off'; end
-    local Wd = math.max(S, label and (tw(label) + 12) or 0);
+    local TR = lh + 4;                         -- the I / II / III row above the wheel
+    local Wd = math.max(S + 8, label and (tw(label) + 12) or 0);
     local H = S + (label and (lh + 4) or 0);
 
     imgui.SetNextWindowPos({ tonumber(config.get('wheel_x')) or 40, tonumber(config.get('wheel_y')) or 120 }, ImGuiCond_Always);
@@ -249,6 +269,30 @@ function wheel.draw()
     if imgui.Begin('##ns_wheel', { true }, FLAGS) then
       local ok, err = pcall(function()
         local x0, y0 = imgui.GetCursorScreenPos();
+        local dl = imgui.GetWindowDrawList();
+        -- the tier toggles: I II III, lit when the wheel may cast that tier
+        do
+            local marks = { 'Ichi', 'Ni', 'San' };
+            local gap = 4;
+            local ws, total = {}, 0;
+            for i, t in ipairs(marks) do ws[i] = tw(TIER_MARK[t]) + 12; total = total + ws[i] + (i > 1 and gap or 0); end
+            local bx = x0 + (Wd - total) / 2;
+            for i, t in ipairs(marks) do
+                imgui.SetCursorScreenPos({ bx, y0 });
+                if imgui.InvisibleButton('##ns_wheel_t' .. t, { ws[i], TR }) then wheel.set_tier(t, not wheel.tier_on(t)); end
+                local h = imgui.IsItemHovered();
+                local on = wheel.tier_on(t);
+                local fill = on and { PINK[1] * 0.42, PINK[2] * 0.42, PINK[3] * 0.42, 0.95 } or { 0.10, 0.09, 0.13, 0.85 };
+                dl:AddRectFilled({ bx, y0 }, { bx + ws[i], y0 + TR }, u32(fill), TR / 2);
+                dl:AddRect({ bx, y0 }, { bx + ws[i], y0 + TR }, u32({ PINK[1], PINK[2], PINK[3], (on and 0.85 or 0.3) + (h and 0.15 or 0) }), TR / 2, C.rall, 1);
+                local m = TIER_MARK[t];
+                dl:AddText({ bx + (ws[i] - tw(m)) / 2, y0 + 2 }, u32(on and { 1, 1, 1, 1 } or DIM), m);
+                if h then theme.tip(t .. ' (' .. m .. '): ' .. (on and 'used' or 'not used') .. '\nClick to ' .. (on and 'stop the wheel casting' or 'let the wheel cast') .. ' the ' .. t .. ' tier.\nIt casts the highest tier that\'s on and off recast.'); end
+                bx = bx + ws[i] + gap;
+            end
+        end
+        y0 = y0 + TR + 3;
+        imgui.SetCursorScreenPos({ x0, y0 });
         imgui.InvisibleButton('##ns_wheel_hit', { Wd, H });
         local hov, active = imgui.IsItemHovered(), imgui.IsItemActive();
         local mx, my = xy(imgui.GetMousePos());
@@ -270,7 +314,6 @@ function wheel.draw()
         end
         if hov and imgui.IsMouseClicked(1) then wheel.reset(); end
 
-        local dl = imgui.GetWindowDrawList();
         local t = os.clock();
         local cx, cy = x0 + Wd / 2, y0 + S / 2;
         local R = S / 2 - 9;

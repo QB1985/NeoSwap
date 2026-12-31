@@ -96,7 +96,7 @@ Each job's options have a **Job features** row. The first one is the **Corsair R
 
 The second is the **Ninja Elemental Wheel**: it casts the elemental Ninjutsu in order, each one setting up the next (Katon > Suiton > Raiton > Doton > Huton > Hyoton > Katon).
 
-- It casts the highest tier you can that's off recast (San, Ni, then Ichi) on your battle target.
+- It casts the highest tier you can that's off recast (San, Ni, then Ichi) on your battle target. The **I II III** toggles above the wheel pick which tiers it may use.
 - It remembers the last one that landed, so an interrupted or resisted cast is tried again, and the cycle picks up where it left off (even after a reload).
 - It pauses on its own when you're not engaged, while you're moving, when you can't cast (sleep, silence...), and when you're out of the spell's tool (or Chonofuda).
 - On screen it's a small wheel of the six elements: the next one pulses, the last one that landed has a gold ring, and a light sweeps round while it's running. Click it to start / stop, right-click to go back to Katon, drag to move it. `/nswap wheel` does the same.
