@@ -260,7 +260,11 @@ function wheel.draw()
     if wheel.state == 'paused' then label = 'paused: ' .. tostring(wheel.why or '');
     elseif not wheel.running then label = 'off'; end
     local TR = lh + 4;                         -- the I / II / III row above the wheel
-    local Wd = math.max(S + 8, label and (tw(label) + 12) or 0);
+    -- the tier pills' widths (the window is at least as wide as they are, so none gets cut off)
+    local marks, gap = { 'Ichi', 'Ni', 'San' }, 4;
+    local ws, total = {}, 0;
+    for i, t in ipairs(marks) do ws[i] = tw(TIER_MARK[t]) + 14; total = total + ws[i] + (i > 1 and gap or 0); end
+    local Wd = math.max(S + 8, total + 2, label and (tw(label) + 12) or 0);
     local H = S + (label and (lh + 4) or 0);
 
     imgui.SetNextWindowPos({ tonumber(config.get('wheel_x')) or 40, tonumber(config.get('wheel_y')) or 120 }, ImGuiCond_Always);
@@ -272,11 +276,7 @@ function wheel.draw()
         local dl = imgui.GetWindowDrawList();
         -- the tier toggles: I II III, lit when the wheel may cast that tier
         do
-            local marks = { 'Ichi', 'Ni', 'San' };
-            local gap = 4;
-            local ws, total = {}, 0;
-            for i, t in ipairs(marks) do ws[i] = tw(TIER_MARK[t]) + 12; total = total + ws[i] + (i > 1 and gap or 0); end
-            local bx = x0 + (Wd - total) / 2;
+            local bx = x0 + math.max(1, (Wd - total) / 2);
             for i, t in ipairs(marks) do
                 imgui.SetCursorScreenPos({ bx, y0 });
                 if imgui.InvisibleButton('##ns_wheel_t' .. t, { ws[i], TR }) then wheel.set_tier(t, not wheel.tier_on(t)); end
