@@ -307,6 +307,7 @@ local function head_items(abbr)
     t[#t + 1] = { key = 'sync' };
     if jobs.synced(jobs.id(abbr)) then t[#t + 1] = { key = 'synclv' }; end
     t[#t + 1] = { key = 'rolls' };
+    t[#t + 1] = { key = 'wheel' };
     local ml = modes_for(abbr);
     if #ml > 0 then
         t[#t + 1] = { key = 'modes_fold' };
@@ -488,23 +489,31 @@ local function job_header(dl, abbr, W)
         next_row(y, rh2);
     end
 
-    -- job features: extras for this job (for now, the Corsair Roll Tracker - shown on every job, for /COR)
+    -- job features: extras for this job - the Corsair Roll Tracker and the Ninja Elemental Wheel (each also works
+    -- on other jobs, when COR / NIN is the support job)
     do
-        local rt = require('ui.rolls');
-        local on = rt.wanted(abbr);
-        local cor = (abbr == 'COR');
-        y = row_label('Job features', 'Extras that run while you\'re on ' .. abbr .. '.');
-        imgui.SetCursorScreenPos({ lx + LW, y + (fh - 26) / 2 });
-        if theme.switch('##ns_feat_rolls', on) then rt.set_wanted(abbr, not on); on = not on; end
-        do local a1, b1, a2, b2 = item_rect(); head_ring(dl, 'rolls', a1, b1, a2, b2, (b2 - b1) / 2); end
-        local lbl = cor and 'Roll Tracker' or 'Roll Tracker (with /COR)';
-        if imgui.IsItemHovered() or imgui.IsMouseHoveringRect({ lx + LW + 50, y }, { lx + W, y + fh }) then
-            tip('Roll Tracker: ' .. (on and 'on' or 'off') .. '\nShows your Phantom Rolls on screen as you roll: the number against the roll\'s lucky (gold) and unlucky (red) numbers, 11 in rainbow, busts in grey, each roll\'s effect and time left, and the total of them all.\n' ..
-                (cor and 'Works whenever you\'re COR, whatever your support job.' or ('Works on ' .. abbr .. ' when Corsair is your support job.')) ..
-                '\nDrag it to move it. While this window is open it shows even with no rolls up, so you can place it.');
+        local feats = {
+            { key = 'rolls', mod = require('ui.rolls'), job = 'COR', name = 'Roll Tracker',
+              what = 'Shows your Phantom Rolls on screen as you roll: the number against the roll\'s lucky (gold) and unlucky (red) numbers, 11 in rainbow, busts in grey, each roll\'s effect and time left, and the total of them all.' },
+            { key = 'wheel', mod = require('ui.wheel'), job = 'NIN', name = 'Elemental Wheel',
+              what = 'Casts the elemental Ninjutsu in order, each setting up the next: Katon > Suiton > Raiton > Doton > Huton > Hyoton. The highest tier off recast; remembers the last one that landed. Pauses when you\'re not engaged, moving, or out of the tool.\nStart / stop it by clicking its wheel on screen, or /nswap wheel.' },
+        };
+        for fi, f in ipairs(feats) do
+            local on = f.mod.wanted(abbr);
+            local own = (abbr == f.job);
+            y = row_label(fi == 1 and 'Job features' or '', 'Extras that run while you\'re on ' .. abbr .. '.');
+            imgui.SetCursorScreenPos({ lx + LW, y + (fh - 26) / 2 });
+            if theme.switch('##ns_feat_' .. f.key, on) then f.mod.set_wanted(abbr, not on); on = not on; end
+            do local a1, b1, a2, b2 = item_rect(); head_ring(dl, f.key, a1, b1, a2, b2, (b2 - b1) / 2); end
+            local lbl = own and f.name or (f.name .. ' (with /' .. f.job .. ')');
+            if imgui.IsItemHovered() or imgui.IsMouseHoveringRect({ lx + LW + 50, y }, { lx + W, y + fh }) then
+                tip(f.name .. ': ' .. (on and 'on' or 'off') .. '\n' .. f.what .. '\n' ..
+                    (own and ('Works whenever you\'re ' .. f.job .. ', whatever your support job.') or ('Works on ' .. abbr .. ' when ' .. f.job .. ' is your support job.')) ..
+                    '\nDrag it to move it on screen.');
+            end
+            dl:AddText({ lx + LW + 56, y + (fh - lh) / 2 }, u32(on and C.text or C.muted), lbl);
+            next_row(y, math.max(fh, 26));
         end
-        dl:AddText({ lx + LW + 56, y + (fh - lh) / 2 }, u32(on and C.text or C.muted), lbl);
-        next_row(y, math.max(fh, 26));
     end
 
     -- modes: one row each - its name, on / off, and its place in the hotkey cycle
@@ -1571,8 +1580,8 @@ function ui.on_action(a)
             local en = store.entry(st.job);
             if en then en.active = not en.active; store.touch(); engine.entry_switched(en); end
         elseif a == 'ok' then
-            if it.key == 'rolls' then
-                local rt = require('ui.rolls'); rt.set_wanted(st.job, not rt.wanted(st.job));
+            if it.key == 'rolls' or it.key == 'wheel' then
+                local m = require(it.key == 'rolls' and 'ui.rolls' or 'ui.wheel'); m.set_wanted(st.job, not m.wanted(st.job));
             elseif it.key == 'sync' then
                 local jid = jobs.id(st.job);
                 if jobs.synced(jid) then store.set_sync(st.job, nil);

@@ -35,6 +35,11 @@ local default_settings = T{
     rolls_x         = 40;
     rolls_y         = 220;
 
+    -- the Ninja Elemental Wheel (ui/wheel.lua): where it sits, and the last element that landed (1 Katon ... 6 Hyoton)
+    wheel_x         = 40;
+    wheel_y         = 120;
+    wheel_last      = 0;
+
     -- the engine
     engine_on       = true;       -- swap gear (off: NeoSwap only edits sets)
     debug           = false;      -- print every swap in chat

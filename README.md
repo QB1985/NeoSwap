@@ -94,6 +94,14 @@ Each job's options have a **Job features** row. The first one is the **Corsair R
 - Drag it to move it. While the NeoSwap window is open it shows even with no rolls up, so you can place it.
 - Roll values are the usual base amounts, in `data/rolls.lua`. Edit them there if your server differs.
 
+The second is the **Ninja Elemental Wheel**: it casts the elemental Ninjutsu in order, each one setting up the next (Katon > Suiton > Raiton > Doton > Huton > Hyoton > Katon).
+
+- It casts the highest tier you can that's off recast (San, Ni, then Ichi) on your battle target.
+- It remembers the last one that landed, so an interrupted or resisted cast is tried again, and the cycle picks up where it left off (even after a reload).
+- It pauses on its own when you're not engaged, while you're moving, when you can't cast (sleep, silence...), and when you're out of the spell's tool (or Chonofuda).
+- On screen it's a small wheel of the six elements: the next one pulses, the last one that landed has a gold ring, and a light sweeps round while it's running. Click it to start / stop, right-click to go back to Katon, drag to move it. `/nswap wheel` does the same.
+- It runs on NIN (on by default), and on any other job whose switch is on while Ninja is your support job. It's off at every load until you start it.
+
 ## Augments
 
 NeoSwap reads the augments on your gear (the decoding is LuAshitacast's). In the piece list each copy is its own
@@ -233,6 +241,7 @@ order (lower on top).
 | `/nswap job <JOB>` | show a job in the window |
 | `/nswap debug` | print every swap in chat |
 | `/nswap buttons [show\|hide\|lock\|unlock]` | the on-screen command buttons (no word: show / hide) |
+| `/nswap wheel [on\|off\|reset]` | the Ninja Elemental Wheel: start, stop, or back to Katon (no word: start / stop) |
 | `/nswap item <name>` | what the game's data says about a piece (slots, jobs, level, icon) and how NeoSwap puts it on |
 | `/nswap save` | write your sets now |
 | `/nswap config` | settings |
