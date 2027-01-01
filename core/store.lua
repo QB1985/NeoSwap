@@ -34,8 +34,10 @@ local function ser(v, ind, out)
             if type(a) == type(b) then return a < b; end
             return type(a) == 'number';
         end);
-        local n = #v;
-        local seq = n == #keys and v[0] == nil;                       -- (a plain list)
+        -- a plain list: only when the keys are exactly 1..n. (#v alone isn't enough: on a table with gaps it can
+        -- match the key count by chance - slots 2, 3 and 5 gave 3 - and the slots came back as 1, 2, 3.)
+        local seq = v[0] == nil;
+        for i = 1, #keys do if v[i] == nil then seq = false; break; end end
         out[#out + 1] = '{\n';
         local pad = string.rep('    ', ind + 1);
         for _, k in ipairs(keys) do
@@ -72,6 +74,50 @@ function store.base_dir()
 end
 
 -- Load the sets of a character (name, server id). Returns true if the file was read.
+-- Sets saved by 0.13.3 and earlier could come back with their pieces shifted into the wrong slots (a gear table
+-- with gaps was sometimes written as a plain list). Put each piece that can't go in its slot back in the first
+-- empty slot it fits, in order (so a second ring or earring takes the second ring or earring slot).
+-- Returns how many pieces moved, and the sets (and tiers) that still have a piece it couldn't place.
+local function repair_gear(g, where, stuck)
+    if type(g) ~= 'table' then return 0; end
+    local items = require('core.items');
+    local out, moved = {}, 0;
+    for sl = 0, 15 do
+        local e = g[sl];
+        if type(e) == 'table' and e.id then
+            local known = (tonumber(items.slots(e.id)) or 0) ~= 0;
+            if known and not items.fits(e.id, sl) then out[#out + 1] = { e = e, from = sl }; g[sl] = nil; end
+        end
+    end
+    for _, o in ipairs(out) do
+        local e, put = o.e, false;
+        for sl = 0, 15 do
+            if g[sl] == nil and items.fits(e.id, sl) then g[sl] = e; put = true; moved = moved + 1; break; end
+        end
+        if not put then
+            if g[o.from] == nil then g[o.from] = e;                              -- (where it was, so you'll see it)
+            else for sl = 0, 15 do if g[sl] == nil then g[sl] = e; break; end end end
+            stuck[#stuck + 1] = where .. ' (' .. tostring(e.name or e.id) .. ')';
+        end
+    end
+    return moved;
+end
+
+function store.repair()
+    if store.data == nil then return 0, {}; end
+    local moved, sets, stuck = 0, 0, {};
+    for abbr, j in pairs(store.data.jobs or {}) do
+        for _, st in ipairs(j.sets or {}) do
+            local m = repair_gear(st.gear, abbr .. ' ' .. tostring(st.name), stuck);
+            for i, t in ipairs(st.more or {}) do m = m + repair_gear(t, abbr .. ' ' .. tostring(st.name) .. ' (tier ' .. (i + 1) .. ')', stuck); end
+            if m > 0 then sets = sets + 1; moved = moved + m; end
+        end
+        if j.lockstyle then moved = moved + repair_gear(j.lockstyle.set, abbr .. ' lockstyle', stuck); end
+    end
+    moved = moved + repair_gear(store.data.lockstyle, 'global lockstyle', stuck);
+    return moved, stuck, sets;
+end
+
 function store.load(name, id)
     store.owner = { name = name, id = id };
     store.path = string.format('%s%s_%u\\sets.lua', store.base_dir(), name, id);
@@ -103,6 +149,26 @@ function store.load(name, id)
                     store.data.next_id = math.max(store.data.next_id, s.id + 1);
                 end
             end
+        end
+        -- pieces in the wrong slots (from the old save bug): put back, keep a copy of the file as it was, and say so
+        local ok2, moved, stuck, nsets = pcall(store.repair);
+        if ok2 and (moved > 0 or #stuck > 0) then
+            pcall(function()
+                local src = io.open(store.path, 'r');
+                if src then
+                    local txt = src:read('*a'); src:close();
+                    local dst = io.open(store.path .. '.before-repair', 'w');
+                    if dst then dst:write(txt); dst:close(); end
+                end
+            end);
+            if moved > 0 then
+                print(chat.header('NeoSwap') .. chat.message(string.format('Put %d piece%s back in the right slot, in %d set%s (an old save bug had shifted them). Your file as it was: sets.lua.before-repair.',
+                    moved, moved == 1 and '' or 's', nsets, nsets == 1 and '' or 's')));
+            end
+            for _, w in ipairs(stuck) do
+                print(chat.header('NeoSwap') .. chat.error('Check ' .. w .. ': a piece is in a slot it can\'t go in, and its slot was taken.'));
+            end
+            store.touch();
         end
         return true;
     end
