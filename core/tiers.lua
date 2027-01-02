@@ -82,7 +82,8 @@ end
 
 -- As tiers.effective, but for wearing: a slot whose piece you don't have (out of arrows, a piece left in the Mog
 -- House) falls back to the same slot in the tier below it, and so on down. have(entry) -> true if it can go on.
--- A slot with nothing you have in any tier is left out, so a set under it fills it.
+-- A piece above your level (level-synced, or a lowest tier higher than you) is skipped the same way.
+-- A slot with nothing you can wear in any tier is left out, so a set under it fills it.
 function tiers.effective_have(set, level, have)
     local list = tiers.sorted(set);
     level = tonumber(level) or 99;
@@ -92,7 +93,7 @@ function tiers.effective_have(set, level, have)
     for s = 0, 15 do
         for k = #use, 1, -1 do
             local e = use[k].gear[s];
-            if e and (e.remove or (e.id and have(e))) then out[s] = e; break; end
+            if e and (e.remove or (e.id and (tonumber(items.level(e.id)) or 0) <= level and have(e))) then out[s] = e; break; end
         end
     end
     return out;
