@@ -2,8 +2,10 @@
 -- narrowed to (which weapon skills, which spells...), and conditions (HP below 50%, Firesday, Mode PDT on...).
 --
 -- For each moment (standing idle, a spell's precast, a weapon skill...) every set whose trigger, narrowing and
--- conditions fit is put on, one over the other: the broad ones first, then the narrow ones (all spells, then a
--- magic skill, then named spells), and among equals the higher priority, then the one lower in the list.
+-- conditions fit is put on, one over the other, by layer (Idle, then Engaged, then actions, then pet actions), with
+-- your job's sets first and each active custom entry's over them. Inside that, the higher priority goes on top;
+-- among the same priority, the narrow ones over the broad ones (all spells, then a magic skill, then named spells,
+-- and more conditions over fewer), then the one lower in the list.
 -- So a set only has to hold the slots it changes.
 local game = require('core.game');
 local tiers = require('core.tiers');
@@ -35,7 +37,8 @@ rules.KINDS = {
 };
 rules.BY_KIND = {};
 -- The order sets go on in, one over the other: Idle (the base), then Engaged / Resting, then the action sets
--- (weapon skills, abilities, spells...), then pet actions. Inside a layer: broad to narrow, priority, list order.
+-- (weapon skills, abilities, spells...), then pet actions. Inside a layer: job, then entries; priority; broad to narrow;
+-- list order.
 rules.LAYER = { idle = 0, engaged = 1, resting = 1, chocobo = 1, pet = 3 };
 for _, k in ipairs(rules.KINDS) do rules.BY_KIND[k.key] = k; end
 
@@ -235,7 +238,17 @@ function rules.fit(w, ctx)
 end
 
 -- The sets (in the order to put them on) for a moment. kinds: the trigger keys that apply.
-function rules.pick(sets, kinds, ctx)
+function rules.order(a, b)
+    if a.layer ~= b.layer then return a.layer < b.layer; end
+    if (a.group or 1) ~= (b.group or 1) then return (a.group or 1) < (b.group or 1); end
+    if a.prio ~= b.prio then return a.prio < b.prio; end
+    if a.score ~= b.score then return a.score < b.score; end
+    return a.i < b.i;
+end
+
+-- group: which list the sets are from (1 your job, 2+ the active custom entries), so hits from several lists can be
+-- sorted together with rules.order
+function rules.pick(sets, kinds, ctx, group)
     local hits = {};
     for i, s in ipairs(sets or {}) do
         local w = s.when or {};
@@ -249,17 +262,12 @@ function rules.pick(sets, kinds, ctx)
                 end
                 if ok then
                     hits[#hits + 1] = { set = s, score = f + #(w.cond or {}), prio = tonumber(s.prio) or 0, i = i,
-                                        layer = rules.LAYER[w.kind] or 2 };
+                                        layer = rules.LAYER[w.kind] or 2, group = group or 1 };
                 end
             end
         end
     end
-    table.sort(hits, function(a, b)
-        if a.layer ~= b.layer then return a.layer < b.layer; end
-        if a.score ~= b.score then return a.score < b.score; end
-        if a.prio ~= b.prio then return a.prio < b.prio; end
-        return a.i < b.i;
-    end);
+    table.sort(hits, rules.order);
     return hits;
 end
 

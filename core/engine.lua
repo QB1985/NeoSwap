@@ -333,8 +333,9 @@ local function run(event, style)
         if event == 'item' and (rules.mounting_until or 0) > os.clock() then kinds.chocobo = true; end
     end
     local hits = {};
-    for _, g in ipairs(groups) do for _, h in ipairs(rules.pick(g, kinds, ctx)) do hits[#hits + 1] = h; end end
+    for gi, g in ipairs(groups) do for _, h in ipairs(rules.pick(g, kinds, ctx, gi)) do hits[#hits + 1] = h; end end
     if #hits == 0 then return; end
+    table.sort(hits, rules.order);                     -- (all lists together: an entry's Idle set stays under your job's actions)
     local gear = rules.layer(hits, ctx.level());
     local n = equip_set(to_want(gear), style);
     if n > 0 or event ~= 'default' then

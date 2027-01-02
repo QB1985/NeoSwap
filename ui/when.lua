@@ -436,7 +436,7 @@ function when.draw(s, abbr, W)
     imgui.SameLine(x0 + LW);
     local pr, pch = theme.digits('wh_prio' .. s.id, tonumber(s.prio) or 0, 0, 99);
     if pch then s.prio = pr; changed = true; end
-    if imgui.IsItemHovered() then tip('When two sets are worn at the same moment, the higher priority goes on top.'); end
+    if imgui.IsItemHovered() then tip('When two sets are worn at the same moment, the higher priority goes on top (for the slots both fill).\nIt counts among sets of the same layer - Idle, then Engaged / Resting, then actions, then pet actions - so a weapon skill set is always over your Idle set, whatever the numbers.\nA custom entry\'s sets go on over your job\'s.\nWith the same priority, the narrower set wins (named spells over a magic skill, more conditions over fewer), then the one lower in the list.'); end
     imgui.SameLine();
     imgui.AlignTextToFramePadding();
     theme.text_wrap({ C.muted[1], C.muted[2], C.muted[3], 0.8 }, 'Higher goes on top when two sets overlap.', math.max(80, W - (imgui.GetCursorPosX() - x0) - 170));
