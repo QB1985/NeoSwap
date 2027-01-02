@@ -68,7 +68,8 @@ rules.CONDS = {
     { key = 'area',      label = 'Area name has',     arg = 'text', neg = 'Area name does not have', hint = 'Part of the zone\'s name (Jeuno, Dynamis...)' },
     { key = 'has_item',  label = 'I have item',       arg = 'text', neg = 'I don\'t have item', hint = 'An item\'s name (Instant Warp, Warp Ring...): in your Inventory or a Wardrobe.' },
     { key = 'level_below', label = 'Main job level below', arg = 'num', def = 75, max = 99, hint = 'For level sync and capped areas.' },
-    { key = 'level_is',  label = 'Main job is level', arg = 'num', def = 75, max = 99, neg = 'Main job is not level', hint = 'Exactly this level (your synced level when the job is level-synced).' },
+    { key = 'level_is',  label = 'Main job is level', arg = 'num', def = 75, max = 99, neg = 'Main job is not level', hint = 'Exactly this level (your synced level when the job is level-synced). A set\'s conditions must all be true at once, so two of these never are: for every 10th level, use "Main job level is a multiple of".' },
+    { key = 'level_mult', label = 'Main job level is a multiple of', arg = 'num', def = 10, max = 99, neg = 'Main job level is not a multiple of', hint = 'For latent effects like "level divisible by 10": 10 matches levels 10, 20, 30... (your synced level when synced).' },
 };
 rules.BY_COND = {};
 for _, c in ipairs(rules.CONDS) do rules.BY_COND[c.key] = c; end
@@ -177,6 +178,7 @@ local function cond_ok(c, ctx)
     elseif t == 'area' then r = (ctx.zone() or ''):lower():find(tostring(c.v or ''):lower(), 1, true) ~= nil;
     elseif t == 'level_below' then r = ctx.level() < (c.n or 75);
     elseif t == 'level_is' then r = ctx.level() == (c.n or 75);
+    elseif t == 'level_mult' then local n = math.max(1, tonumber(c.n) or 10); local lv = ctx.level(); r = lv > 0 and lv % n == 0;
     elseif t == 'has_item' then r = rules.have_item(c.v);
     else r = true; end
     -- (the yes / no conditions with no 'neg' label can still be turned around)
